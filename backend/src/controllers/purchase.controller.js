@@ -17,6 +17,7 @@ const {
   roundMoney: roundPaymentMoney,
 } = require("../utils/payment-accounting");
 const { tenantFilter } = require("../utils/tenant");
+const { receivedBaseQuantityOf } = require("../utils/purchase-receiving");
 const { isAllowedPurchaseTransition } = require("../utils/lifecycle");
 const { resolveActorName, DEFAULT_ACTOR_NAME } = require("../utils/actor");
 const {
@@ -97,8 +98,6 @@ function cleanString(value) {
   return value === undefined || value === null ? "" : String(value).trim();
 }
 
-
-
 function toNumber(value, fallback = 0) {
   if (value === undefined || value === null || value === "") return fallback;
   const numeric = Number(String(value).replace(/,/g, ""));
@@ -108,15 +107,6 @@ function toNumber(value, fallback = 0) {
 function toWholeNumber(value) {
   const parsed = parseWholeQuantity(value, { allowZero: true });
   return parsed === null ? null : parsed;
-}
-
-function receivedBaseQuantityOf(item) {
-  const storedBase = parseWholeQuantity(item?.receivedBaseQuantity, { allowZero: true });
-  if (storedBase !== null) return storedBase;
-
-  const received = parseWholeQuantity(item?.receivedQuantity, { allowZero: true });
-  if (received === null || received === 0) return 0;
-  return toBasePiecesStrict(received, normalizeUnit(item?.unit) || "Piece") ?? received;
 }
 
 async function findProductForPurchaseItem(item, req = null) {

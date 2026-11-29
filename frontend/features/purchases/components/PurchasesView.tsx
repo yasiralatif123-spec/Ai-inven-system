@@ -12,6 +12,7 @@ import {
 } from "../purchaseData";
 import {
   deletePurchase,
+  fetchPurchase,
   fetchPurchases,
   receivePurchase,
   recordPurchasePayment,
@@ -58,14 +59,17 @@ export function PurchasesView() {
   const [deletingPurchase, setDeletingPurchase] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deepLinkPurchaseNumber, setDeepLinkPurchaseNumber] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       const created = params.get("created");
       const updated = params.get("updated");
+      const purchase = params.get("purchase");
       if (created) setNotice(`Purchase ${created} saved successfully.`);
       else if (updated) setNotice(`Purchase ${updated} updated successfully.`);
+      if (purchase) setDeepLinkPurchaseNumber(purchase);
 
       setTodayIso(new Date().toISOString().slice(0, 10));
     }, 0);
@@ -103,6 +107,32 @@ export function PurchasesView() {
     const timer = window.setTimeout(() => setNotice(null), 3500);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  useEffect(() => {
+    if (!deepLinkPurchaseNumber) return;
+
+    let cancelled = false;
+    async function openLinkedPurchase() {
+      try {
+        const purchase = await fetchPurchase(deepLinkPurchaseNumber as string);
+        if (cancelled) return;
+        setDetailPurchase(toPurchaseRecord(purchase));
+      } catch {
+        if (cancelled) return;
+        setNotice("The requested purchase is unavailable.");
+      } finally {
+        if (cancelled) return;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("purchase");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      }
+    }
+
+    openLinkedPurchase();
+    return () => {
+      cancelled = true;
+    };
+  }, [deepLinkPurchaseNumber]);
 
   const supplierOptions = useMemo(
     () => [

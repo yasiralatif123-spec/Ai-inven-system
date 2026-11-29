@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import logo from "../../logo/stockflow-logo-transparent.webp";
 import { useAuth } from "../../features/auth/hooks/useAuth";
+import { useAlerts } from "../../features/alerts/hooks/useAlerts";
 
 const sidebarIcons: Record<string, ReactNode> = {
   "layout-dashboard": (
@@ -161,7 +162,7 @@ const mainMenu: NavItem[] = [
 
 const intelligenceMenu: NavItem[] = [
   { label: "AI Assistant", icon: "sparkles", href: "#", path: "ai-assistant" },
-  { label: "Notifications", icon: "bell", href: "#", path: "notifications", badge: "3" },
+  { label: "Notifications", icon: "bell", href: "/notifications", path: "notifications" },
 ];
 
 const systemMenu: NavItem[] = [
@@ -243,6 +244,15 @@ function roleLabel(role: string | null | undefined) {
 
 export function AppShell({ activePath, children }: { activePath: string; children: ReactNode }) {
   const { user, loading, logout } = useAuth();
+  const { total: alertCount } = useAlerts();
+  const notificationItems = intelligenceMenu.map((item) =>
+    item.path === "notifications"
+      ? {
+          ...item,
+          badge: alertCount > 0 ? String(alertCount) : undefined,
+        }
+      : item
+  );
   const displayName = user?.name || (loading ? "Loading..." : "Signed out");
   const displayRole = roleLabel(user?.role);
   const displayId = user?.id ? `ID #${user.id.slice(-4).toUpperCase()}` : "";
@@ -263,7 +273,7 @@ export function AppShell({ activePath, children }: { activePath: string; childre
           </div>
           <nav className="flex flex-col gap-y-6 px-3 pb-6 pt-5">
             <NavGroup title="Main Menu" items={mainMenu} activePath={activePath} />
-            <NavGroup title="Intelligence" items={intelligenceMenu} activePath={activePath} />
+            <NavGroup title="Intelligence" items={notificationItems} activePath={activePath} />
             <NavGroup title="System" items={systemMenu} activePath={activePath} />
             <div className="flex flex-col gap-y-1 pt-1">
               <button
@@ -304,9 +314,21 @@ export function AppShell({ activePath, children }: { activePath: string; childre
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <button className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-input text-on-surface-variant transition duration-200 hover:border-primary/30 hover:bg-nav-hover hover:text-primary active:translate-y-px active:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+            <Link
+              href="/notifications"
+              aria-label={alertCount > 0 ? `Notifications, ${alertCount} alerts` : "Notifications"}
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-input text-on-surface-variant transition duration-200 hover:border-primary/30 hover:bg-nav-hover hover:text-primary active:translate-y-px active:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
               <span className="material-symbols-outlined text-[18px]">notifications</span>
-            </button>
+              {alertCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-md border border-primary/20 bg-primary px-1 font-mono-data-sm text-mono-data-sm text-on-primary"
+                >
+                  {alertCount}
+                </span>
+              ) : null}
+            </Link>
             <div className="h-6 w-px bg-border"></div>
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary">

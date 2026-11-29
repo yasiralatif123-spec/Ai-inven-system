@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "../features/auth/components/AuthProvider";
+import { AlertsProvider } from "../features/alerts/components/AlertsProvider";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -30,7 +31,9 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full bg-page font-sans text-body-default text-on-surface">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <AlertsProvider>{children}</AlertsProvider>
+        </AuthProvider>
       </body>
     </html>
   );
