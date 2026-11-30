@@ -14,6 +14,7 @@ import {
   getAlertEntityLabel,
   getAlertHref,
   getAlertMetrics,
+  getAlertPurchaseHref,
   getAlertReference,
   getSourceUpdatedAt,
 } from "../utils";
@@ -25,6 +26,7 @@ export function AlertItemCard({ alert }: { alert: AlertItem }) {
   const entityLabel = getAlertEntityLabel(alert);
   const reference = getAlertReference(alert);
   const href = getAlertHref(alert);
+  const purchaseHref = getAlertPurchaseHref(alert);
   const actionLabel = getAlertActionLabel(alert);
   const ruleLabel = alert.type ? alert.type.replace(/-/g, " ") : "rule unavailable";
 
@@ -96,16 +98,32 @@ export function AlertItemCard({ alert }: { alert: AlertItem }) {
           ) : null}
           <span aria-hidden="true">·</span>
           <span className="capitalize">{ruleLabel}</span>
-          {href && actionLabel ? (
-            <Link
-              href={href}
-              className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 font-body-medium text-body-medium font-medium text-primary transition duration-200 hover:bg-row-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {actionLabel}
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                arrow_forward
-              </span>
-            </Link>
+          {purchaseHref || (href && actionLabel) ? (
+            <div className="ml-auto flex items-center gap-2">
+              {purchaseHref ? (
+                <Link
+                  href={purchaseHref}
+                  aria-label={`Create a purchase for ${entityLabel || "this product"}`}
+                  className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-primary px-2.5 font-body-medium text-body-medium font-medium text-on-primary transition duration-200 hover:bg-primary-hover active:translate-y-px active:bg-primary-hover/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    shopping_cart
+                  </span>
+                  Purchase
+                </Link>
+              ) : null}
+              {href && actionLabel ? (
+                <Link
+                  href={href}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-body-medium text-body-medium font-medium text-primary transition duration-200 hover:bg-row-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {actionLabel}
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    arrow_forward
+                  </span>
+                </Link>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

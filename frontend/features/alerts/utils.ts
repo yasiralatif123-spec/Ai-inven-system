@@ -33,6 +33,12 @@ const ENTITY_VALUES: AlertEntityType[] = [
 
 const SEVERITY_VALUES: AlertSeverity[] = ["critical", "warning", "info"];
 
+const STOCK_PURCHASE_ALERT_TYPES = new Set([
+  "low-stock",
+  "critical-stock",
+  "out-of-stock",
+]);
+
 export type AlertMetric = {
   label: string;
   value: string;
@@ -158,6 +164,14 @@ function isMongoObjectId(value: string): boolean {
   return MONGO_ID_PATTERN.test(value);
 }
 
+function metadataCount(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" && !value.trim()) return null;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0) return null;
+  return Math.trunc(numeric);
+}
+
 export function getAlertEntityLabel(alert: AlertItem): string | null {
   if (alert.entityName) return alert.entityName;
   if (
@@ -194,6 +208,31 @@ export function getAlertHref(alert: AlertItem): string | null {
     default:
       return null;
   }
+}
+
+export function getAlertPurchaseHref(alert: AlertItem): string | null {
+  if (
+    alert.entityType !== "product" ||
+    !alert.entityId ||
+    !STOCK_PURCHASE_ALERT_TYPES.has(alert.type)
+  ) {
+    return null;
+  }
+
+  const params = new URLSearchParams({
+    product: alert.entityId,
+    lowStock: "1",
+  });
+
+  const stock = metadataCount(alert.metadata.currentStock);
+  if (stock !== null) params.set("stock", String(stock));
+
+  const threshold = metadataCount(alert.metadata.reorderThreshold);
+  if (threshold !== null && threshold > 0 && threshold >= (stock ?? 0)) {
+    params.set("quantity", String(Math.max(1, threshold - (stock ?? 0))));
+  }
+
+  return `/purchases/create?${params.toString()}`;
 }
 
 export function getAlertActionLabel(alert: AlertItem): string | null {

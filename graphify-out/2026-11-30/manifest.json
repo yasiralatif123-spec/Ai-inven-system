@@ -73,16 +73,16 @@
     "semantic_hash": "7461497c6ac6e3eb90d8b1aac3feb2f2"
   },
   "backend/src/controllers/customer.controller.js": {
-    "mtime": 1795885386.4551425,
-    "seen": 1795886184.8358376,
-    "ast_hash": "853ca8376fb5a5801c49bc5f50d719bb",
+    "mtime": 1795968545.4117947,
+    "seen": 1796025771.3557322,
+    "ast_hash": "e1e273dccb89865dd8ebfffa0bd8aeaa",
     "semantic_hash": ""
   },
   "backend/src/controllers/inventory.controller.js": {
-    "mtime": 1795689352.928655,
-    "seen": 1795801493.2320442,
-    "ast_hash": "2a11d805836036c38d42132299cb09eb",
-    "semantic_hash": "2a11d805836036c38d42132299cb09eb"
+    "mtime": 1795968483.5544446,
+    "seen": 1796025771.3557322,
+    "ast_hash": "4c9f4074c12b6c204003337340faf067",
+    "semantic_hash": ""
   },
   "backend/src/controllers/invite.controller.js": {
     "mtime": 1795332246.1220076,
@@ -97,27 +97,27 @@
     "semantic_hash": "e074a85ae1186c3f61bf27ccbc83b96a"
   },
   "backend/src/controllers/product.controller.js": {
-    "mtime": 1795854218.5109546,
-    "seen": 1795854928.6399994,
-    "ast_hash": "a3b72d9d3b274ccd1a1bf11e29d3fa83",
+    "mtime": 1795968458.3736486,
+    "seen": 1796025771.3557322,
+    "ast_hash": "c117e8148a338b73c2edc3e8ac97c97f",
     "semantic_hash": ""
   },
   "backend/src/controllers/purchase.controller.js": {
-    "mtime": 1795895466.4240043,
-    "seen": 1795896186.8885834,
-    "ast_hash": "ffeea84d174c8243f3734550b97d03bf",
+    "mtime": 1796024125.1176682,
+    "seen": 1796025771.3557322,
+    "ast_hash": "94ec1323883c17940b43c0b33a41d454",
     "semantic_hash": ""
   },
   "backend/src/controllers/sale-order.controller.js": {
-    "mtime": 1795854229.4452496,
-    "seen": 1795854928.6399994,
-    "ast_hash": "1b3315d3b85b9e033a3ca8244c79e44c",
+    "mtime": 1796025396.2407458,
+    "seen": 1796025771.3557322,
+    "ast_hash": "2170e336ee569ae3d57d80711c8d55d1",
     "semantic_hash": ""
   },
   "backend/src/controllers/supplier.controller.js": {
-    "mtime": 1795864039.6291997,
-    "seen": 1795864715.1695728,
-    "ast_hash": "683aefd1a4ca0e3d3f9b29991ab26048",
+    "mtime": 1795968589.4125376,
+    "seen": 1796025771.3557322,
+    "ast_hash": "f895f28edcba655e4e45bef250948e80",
     "semantic_hash": ""
   },
   "backend/src/controllers/user.controller.js": {
@@ -301,10 +301,10 @@
     "semantic_hash": ""
   },
   "backend/src/server.js": {
-    "mtime": 1795329226.7520883,
-    "seen": 1795801493.237167,
-    "ast_hash": "60ca69e5fdbd677a0528f8b58265df5e",
-    "semantic_hash": "60ca69e5fdbd677a0528f8b58265df5e"
+    "mtime": 1795968416.776338,
+    "seen": 1796025771.3557322,
+    "ast_hash": "eb25139979cec5a03a77b4d6bb95a322",
+    "semantic_hash": ""
   },
   "backend/src/services/email.service.js": {
     "mtime": 1795337654.2769773,
@@ -325,10 +325,10 @@
     "semantic_hash": "32c289615e4807b6152838575323f57c"
   },
   "backend/src/services/session.service.js": {
-    "mtime": 1795329144.7870066,
-    "seen": 1795801493.2381682,
-    "ast_hash": "01fff5cc8a62b1c50791aeef020a513c",
-    "semantic_hash": "01fff5cc8a62b1c50791aeef020a513c"
+    "mtime": 1795968374.8514235,
+    "seen": 1796025771.3557322,
+    "ast_hash": "3b722485f68c90b2d42a5101f0aa7858",
+    "semantic_hash": ""
   },
   "backend/src/services/token.service.js": {
     "mtime": 1795329135.046745,
@@ -1844,15 +1844,15 @@
     "semantic_hash": ""
   },
   "backend/src/controllers/alert.controller.js": {
-    "mtime": 1795895488.5523217,
-    "seen": 1795896186.8885834,
-    "ast_hash": "33d1f74a4c58c6b005e31ba7a372aebd",
+    "mtime": 1795968403.9800768,
+    "seen": 1796025771.3557322,
+    "ast_hash": "3df9902e983bc6a1149e8fab73d2b6d9",
     "semantic_hash": ""
   },
   "backend/src/routes/alert.routes.js": {
-    "mtime": 1795895492.8927557,
-    "seen": 1795896186.8885834,
-    "ast_hash": "14ddef2cba30e00abfa75f3530bdedff",
+    "mtime": 1795968387.6746404,
+    "seen": 1796025771.3557322,
+    "ast_hash": "83503e79c61d1c5a2bef2fc23cb259f0",
     "semantic_hash": ""
   },
   "backend/src/services/alert.service.js": {
@@ -1922,9 +1922,9 @@
     "semantic_hash": ""
   },
   "backend/docs/alerts-api.md": {
-    "mtime": 1795944955.0962207,
-    "seen": 1795945636.164499,
-    "ast_hash": "10aff46dbea94a55187689b58e9fd9b0",
+    "mtime": 1796024295.2464485,
+    "seen": 1796025771.3557322,
+    "ast_hash": "37db6fa9aaf54973cf4ab6ae6dedcd4d",
     "semantic_hash": ""
   },
   "frontend/app/notifications/page.tsx": {
@@ -1952,9 +1952,9 @@
     "semantic_hash": ""
   },
   "frontend/features/alerts/components/AlertsProvider.tsx": {
-    "mtime": 1795947513.7955472,
-    "seen": 1795947583.1724317,
-    "ast_hash": "c9e1618e3a13aeabc18708f0214719a0",
+    "mtime": 1796025381.744145,
+    "seen": 1796025771.3557322,
+    "ast_hash": "9982c96e0ab77cb4fe3afba8670bc4d8",
     "semantic_hash": ""
   },
   "frontend/features/alerts/components/AlertsView.tsx": {
@@ -1982,21 +1982,33 @@
     "semantic_hash": ""
   },
   "frontend/features/alerts/services/alert.service.ts": {
-    "mtime": 1795938616.0648077,
-    "seen": 1795938908.5110557,
-    "ast_hash": "00f87edca51cc33065a8870c708de2e3",
+    "mtime": 1796024204.6415398,
+    "seen": 1796025771.3557322,
+    "ast_hash": "261da452590a64b3d136e108cc5f8d51",
     "semantic_hash": ""
   },
   "frontend/features/alerts/types.ts": {
-    "mtime": 1795945040.6718338,
-    "seen": 1795945636.164499,
-    "ast_hash": "578c3df54d41983cb6bcc3e52dc5c40b",
+    "mtime": 1796024139.4251034,
+    "seen": 1796025771.3557322,
+    "ast_hash": "b69308ed0e2e71f8d8627136c774b7ba",
     "semantic_hash": ""
   },
   "frontend/features/alerts/utils.ts": {
     "mtime": 1795945083.9623578,
     "seen": 1795945636.164499,
     "ast_hash": "df4495129fa56d3341e889d24abd5c16",
+    "semantic_hash": ""
+  },
+  "backend/src/services/alert-events.service.js": {
+    "mtime": 1796024527.567847,
+    "seen": 1796025771.3557322,
+    "ast_hash": "0d3ec6d939c6607616f4ef91df5ea1cf",
+    "semantic_hash": ""
+  },
+  "backend/test/alert-stream.test.js": {
+    "mtime": 1796025472.0263736,
+    "seen": 1796025771.3557322,
+    "ast_hash": "44da2e030ce7b1e5810b8d72c0b4b50a",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
