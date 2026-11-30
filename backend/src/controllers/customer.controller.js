@@ -5,6 +5,7 @@ const { tenantFilter } = require("../utils/tenant");
 const { resolveActorName } = require("../utils/actor");
 const { withAuthoritativeCustomerFinancials } = require("../utils/financials");
 const { parseMoneyInput } = require("../utils/units");
+const { publishAlertsChanged } = require("../services/alert-events.service");
 const {
   recordOpeningBalancePayment,
   OpeningBalancePaymentValidationError,
@@ -295,6 +296,7 @@ async function createCustomer(req, res, next) {
       }
     }
 
+    publishAlertsChanged(req, "customer-created");
     return res.status(201).json({
       message: "Customer created",
       customer: await customerResponse(customer, req),
@@ -343,6 +345,7 @@ async function updateCustomer(req, res, next) {
       return res.status(404).json({ message: "Customer not found" });
     }
 
+    publishAlertsChanged(req, "customer-updated");
     return res.status(200).json({
       message: "Customer updated",
       customer: await customerResponse(customer, req),
@@ -365,6 +368,7 @@ async function recordCustomerOpeningBalancePayment(req, res, next) {
       req,
       id,
     });
+    publishAlertsChanged(req, "customer-opening-payment");
     return res.status(200).json({
       message: "Opening balance payment recorded",
       customer: await customerResponse(customer, req),
@@ -388,6 +392,7 @@ async function reverseCustomerOpeningBalancePayment(req, res, next) {
       id,
       paymentId: req.params.paymentId,
     });
+    publishAlertsChanged(req, "customer-opening-payment-reversed");
     return res.status(200).json({
       message: "Opening balance payment reversed",
       customer: await customerResponse(customer, req),
@@ -430,6 +435,7 @@ async function deleteCustomer(req, res, next) {
       return res.status(404).json({ message: "Customer not found" });
     }
 
+    publishAlertsChanged(req, "customer-deleted");
     return res.status(200).json({ message: "Customer deleted" });
   } catch (error) {
     return next(error);

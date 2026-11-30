@@ -7,6 +7,20 @@ const {
   hashToken,
   getRefreshTtlMs,
 } = require("./token.service");
+const {
+  closeSessionStreams,
+  closeSessionsForUser,
+} = require("./alert-events.service");
+
+async function notifyStreamClosure(task) {
+  try {
+    await task();
+  } catch (error) {
+    // Stream cleanup must never change existing revocation results. Heartbeat
+    // revalidation remains the fallback if in-memory notification fails.
+    console.error("Alert stream revocation notification failed:", error?.message || error);
+  }
+}
 
 function rawId(value) {
   if (!value) return null;
@@ -113,6 +127,7 @@ async function revokeSessionByRefreshToken(refreshToken) {
     { sid: payload.sid, tokenHash: hashToken(refreshToken), revokedAt: null },
     { $set: { revokedAt: new Date() } }
   );
+  await notifyStreamClosure(() => closeSessionStreams(payload.sid, "session-revoked"));
   return result.modifiedCount > 0;
 }
 
@@ -122,6 +137,7 @@ async function revokeSessionBySid(sid) {
     { sid, revokedAt: null },
     { $set: { revokedAt: new Date() } }
   );
+  await notifyStreamClosure(() => closeSessionStreams(sid, "session-revoked"));
   return result.modifiedCount > 0;
 }
 
@@ -131,6 +147,10 @@ async function revokeAllSessionsForUser(userId) {
     { userId: rawId(userId), revokedAt: null },
     { $set: { revokedAt: new Date() } }
   );
+  // Close every currently registered stream for this user. The database is the
+  // source of truth; the per-user lock coordinates with concurrent stream
+  // registration so a racing stream cannot remain authorized.
+  await notifyStreamClosure(() => closeSessionsForUser(rawId(userId), "sessions-revoked"));
   return result.modifiedCount;
 }
 

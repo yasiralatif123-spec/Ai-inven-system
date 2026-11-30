@@ -1,5 +1,6 @@
 const { z } = require("zod");
 const { listAlerts } = require("../services/alert.service");
+const { subscribeAlertsStream } = require("../services/alert-events.service");
 const { ALERT_TYPES, CATEGORIES, ENTITY_TYPES, SEVERITIES } = require("../utils/alert-catalog");
 
 const alertQuerySchema = z
@@ -33,4 +34,16 @@ async function listAlertsHandler(req, res, next) {
   }
 }
 
-module.exports = { listAlertsHandler, alertQuerySchema };
+/**
+ * Metadata-only invalidation stream. The response is a long-lived SSE stream;
+ * alert content is only ever delivered by GET /api/alerts.
+ */
+async function alertsStreamHandler(req, res, next) {
+  try {
+    await subscribeAlertsStream({ req, res });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { listAlertsHandler, alertsStreamHandler, alertQuerySchema };

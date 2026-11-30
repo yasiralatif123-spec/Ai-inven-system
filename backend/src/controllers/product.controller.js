@@ -8,6 +8,7 @@ const { ensureCloudinaryConfigured } = require("../config/cloudinary");
 const { tenantFilter, findOwned } = require("../utils/tenant");
 const { runWithSession } = require("../utils/db");
 const { resolveActorName, DEFAULT_ACTOR_NAME } = require("../utils/actor");
+const { publishAlertsChanged } = require("../services/alert-events.service");
 const {
   normalizeUnit,
   isSupportedUnit,
@@ -391,6 +392,7 @@ async function createProduct(req, res, next) {
       throw error;
     }
 
+    publishAlertsChanged(req, "product-created");
     return res.status(201).json({ message: "Product created", product });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -650,6 +652,7 @@ async function updateProduct(req, res, next) {
       await destroyCloudinaryImage(previousPublicId);
     }
 
+    publishAlertsChanged(req, "product-updated");
     return res.status(200).json({ message: "Product updated", product: saved });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -761,6 +764,7 @@ async function deleteProduct(req, res, next) {
     // Delete the Cloudinary image only after the database record is gone.
     await destroyCloudinaryImage(publicId);
 
+    publishAlertsChanged(req, "product-deleted");
     return res.status(200).json({ message: "Product deleted", id });
   } catch (error) {
     return handleControllerError(error, res, next);

@@ -56,3 +56,31 @@ export type AlertsResponse = {
   hasMore: boolean;
   generatedAt: string;
 };
+
+/** Metadata-only SSE contract. Alert content is never sent on this stream. */
+export type AlertsStreamHello = {
+  kind: "hello";
+  instanceId: string;
+  version: number;
+  eventId: string | null;
+};
+
+export type AlertsChangedEvent = {
+  kind: "alerts-changed";
+  version: number;
+  reason: string;
+  timestamp: string;
+  eventId: string | null;
+};
+
+export type AlertsStreamCallbacks = {
+  onHello?: (event: AlertsStreamHello) => void;
+  onChanged?: (event: AlertsChangedEvent) => void;
+  onOpen?: () => void;
+  onError?: (error: Error) => void;
+  onClose?: () => void;
+};
+
+export type AlertsStreamSubscription = {
+  close: () => void;
+};

@@ -19,6 +19,7 @@ const {
 const { tenantFilter } = require("../utils/tenant");
 const { receivedBaseQuantityOf } = require("../utils/purchase-receiving");
 const { isAllowedPurchaseTransition } = require("../utils/lifecycle");
+const { publishAlertsChanged } = require("../services/alert-events.service");
 const { resolveActorName, DEFAULT_ACTOR_NAME } = require("../utils/actor");
 const {
   normalizeUnit,
@@ -894,6 +895,7 @@ async function createPurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-created");
     return res.status(201).json({ message: "Purchase created", purchase });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1018,6 +1020,7 @@ async function updatePurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-updated");
     return res.status(200).json({ message: "Purchase updated", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1151,6 +1154,7 @@ async function updatePurchaseStatus(req, res, next) {
           throw error;
         }
       });
+      publishAlertsChanged(req, "purchase-status-updated");
       return res.status(200).json({ message: "Purchase status updated", purchase: updated });
     }
 
@@ -1218,6 +1222,7 @@ async function updatePurchaseStatus(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-status-updated");
     return res.status(200).json({ message: "Purchase status updated", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1462,6 +1467,7 @@ async function receivePurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-received");
     return res.status(200).json({ message: "Goods received successfully", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1593,6 +1599,7 @@ async function recordPurchasePayment(req, res, next) {
       throw new ConflictError("This purchase is busy with another payment. Please retry.");
     });
 
+    publishAlertsChanged(req, "purchase-payment-recorded");
     return res.status(200).json({ message: "Payment recorded", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1681,6 +1688,7 @@ async function deletePurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-deleted");
     return res.status(200).json({ message: "Purchase deleted" });
   } catch (error) {
     return handleControllerError(error, res, next);

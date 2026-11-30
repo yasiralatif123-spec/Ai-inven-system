@@ -1,17 +1,17 @@
-# Graph Report - inv_system  (2026-11-29)
+# Graph Report - inv_system  (2026-11-30)
 
 ## Corpus Check
-- 310 files · ~191,007 words
+- 312 files · ~196,066 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 3, .example 1, .ico 1)
 
 ## Summary
-- 2450 nodes · 6601 edges · 145 communities (117 shown, 28 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 261 edges (avg confidence: 0.85)
+- 2526 nodes · 6829 edges · 145 communities (115 shown, 30 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 272 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `eaf68770`
+- Built from commit: `59bb9fd5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,21 +19,21 @@
 - auth.service.ts
 - CustomerProfile.tsx
 - Purchase Controller
-- createBusiness
+- app.js
 - Sale Order Controller
-- units.ts
+- purchases/utils.ts
 - SuppliersView
 - alert.service.js
-- units.ts
+- EditProductModal.tsx
 - migrate-indexes.js
 - Sales Orders View
 - OrdersTable.tsx
 - Product Controller
 - PurchasesView.tsx
 - Package Group
-- sales-orders/types.ts
-- dashboard/types.ts
-- EditSupplierDialog.tsx
+- SalesOrdersView.tsx
+- apiFetch
+- EditProductModal
 - supplier.controller.js
 - Brand Controller
 - suppliers/utils.ts
@@ -42,10 +42,10 @@
 - inventory/page.tsx
 - Supplier Detail Data
 - Auth Controller
-- customers/utils.ts
+- CustomersView
 - Dashboard Utilities
 - inventory.controller.js
-- OpeningBalancePaymentSection.tsx
+- EditSupplierDialog.tsx
 - Invite Service
 - Auth Validator
 - Pricing Contract Test
@@ -55,8 +55,8 @@
 - customers/types.ts
 - create-owner.js
 - Payment Integrity Test
-- app.js
-- rate-limit.middleware.js
+- alert-events.service.js
+- inventory.service.ts
 - Brands Utilities
 - Brand Service
 - supplier.service.ts
@@ -75,9 +75,9 @@
 - Auth Api
 - backend/package.json
 - User Controller
-- pricing-contract.test.js
+- alert-engine.test.js
 - BrandAutocomplete.tsx
-- useCustomerProfile
+- customers/utils.ts
 - CustomerProfile.tsx
 - alerts/utils.ts
 - migrate-auth-tenancy.js
@@ -86,17 +86,17 @@
 - enforcement.middleware.js
 - AlertItemCard.tsx
 - Supplier Financials Test
-- purchases/utils.ts
+- products/page.tsx
 - Receive Purchase Dialog
 - OrderFormDialog.tsx
 - apiFetch
-- ProductAutocomplete.tsx
+- ProductAutocompleteProps
 - Customer Financials Test
 - react
 - Inventory Api
 - Implementation Progress
 - Agents Group
-- profile-ui.tsx
+- SupplierDetailSummary.tsx
 - next
 - Skill Group
 - Sales Orders Api
@@ -113,7 +113,7 @@
 - Project Memory
 - Brands Api
 - Implementation Progress
-- PurchaseItemsTableProps
+- SalesOverview.tsx
 - Customer Actions Menu
 - OrderActionsMenuProps
 - PurchasesHeaderProps
@@ -131,19 +131,19 @@
 - lifecycle.js
 - Project Memory
 - Agents Group
-- sales-orders/utils.ts
+- units.ts
 - Implementation Progress
 - SupplierDetailPage.tsx
-- setup-dotenv.test.js
-- stock-integrity.test.js
+- alert-stream.test.js
+- formatDate
 - AlertsView.tsx
-- StockTable.tsx
+- subscribeAlertsStream
 - suppliers/types.ts
 - RecordPaymentDialog.tsx
-- scripts
+- OrdersTableProps
 - Window Group
 - PurchasesToolbarProps
-- CustomersFooterProps
+- CustomersView.tsx
 - Globe Group
 - Next Group
 - Project Memory
@@ -152,26 +152,26 @@
 - Readme Group
 - Project Memory
 - CustomerFiltersProps
-- CustomersHeaderProps
-- DeleteCustomerDialogProps
+- PurchasesFooter.tsx
+- SalesOrdersHeader.tsx
 - purchases/types.ts
-- layout.tsx
+- ProductDetailModalProps
 - SupplierActionsMenuProps
-- devDependencies
+- CustomerInvoicesProps
 - PurchasesTableProps
-- ref_path
+- NewOrderDialogProps
 
 ## God Nodes (most connected - your core abstractions)
 1. `react` - 78 edges
-2. `apiFetch()` - 66 edges
-3. `SalesOrdersView()` - 37 edges
-4. `CreatePurchaseView()` - 37 edges
-5. `mongoose` - 37 edges
+2. `apiFetch()` - 68 edges
+3. `mongoose` - 38 edges
+4. `SalesOrdersView()` - 37 edges
+5. `CreatePurchaseView()` - 37 edges
 6. `next` - 37 edges
-7. `AppShell()` - 35 edges
-8. `PurchasesView()` - 34 edges
-9. `CustomersView()` - 31 edges
-10. `CustomerProfile()` - 29 edges
+7. `publishAlertsChanged()` - 36 edges
+8. `AppShell()` - 35 edges
+9. `PurchasesView()` - 34 edges
+10. `CustomersView()` - 31 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Purchase Standalone Compensation` --semantically_similar_to--> `Standalone Compensation Rollback`  [INFERRED] [semantically similar]
@@ -194,79 +194,79 @@
 - **Integrity Phase Progression** — implementation_progress_phase1_financial_records, implementation_progress_phase2_payment_accounting, implementation_progress_phase3_stock_integrity, implementation_progress_phase4_lifecycle_integrity [INFERRED 0.85]
 - **Payment Integrity Mechanisms** — implementation_progress_payment_record_schema, implementation_progress_idempotency_key, implementation_progress_conditional_atomic_updates, implementation_progress_opening_balance_immutability [INFERRED 0.85]
 
-## Communities (145 total, 28 thin omitted)
+## Communities (145 total, 30 thin omitted)
 
 ### Community 0 - "auth.service.ts"
 Cohesion: 0.06
-Nodes (42): ForgotPasswordPage(), metadata, LoginPage(), metadata, metadata, RegisterPage(), metadata, ResetPasswordPage() (+34 more)
+Nodes (46): ForgotPasswordPage(), metadata, inter, jetbrainsMono, metadata, RootLayout(), LoginPage(), metadata (+38 more)
 
 ### Community 1 - "CustomerProfile.tsx"
-Cohesion: 0.17
-Nodes (17): CustomerInvoices(), CustomerInvoicesProps, CustomerOrdersLedger(), CustomerOrdersLedgerProps, exportOrders(), FILTERS, PaymentFilter, CustomerPayments() (+9 more)
+Cohesion: 0.15
+Nodes (23): priceBasisLabel(), CustomerInvoices(), CustomerOrdersLedger(), CustomerOrdersLedgerProps, exportOrders(), FILTERS, PaymentFilter, CustomerPayments() (+15 more)
 
 ### Community 2 - "Purchase Controller"
-Cohesion: 0.12
-Nodes (47): applyStockReceipt(), basePurchasePrice(), buildPurchaseChanges(), clamp(), cleanString(), ConflictError, createPurchase(), createReceiptEntry() (+39 more)
+Cohesion: 0.11
+Nodes (54): applyStockReceipt(), basePurchasePrice(), buildPurchaseChanges(), clamp(), cleanString(), ConflictError, createPurchase(), createReceiptEntry() (+46 more)
 
-### Community 3 - "createBusiness"
-Cohesion: 0.12
-Nodes (22): brandSchema, mongoose, cookieHeader(), loginAs(), request, seed(), request, cookieHeader() (+14 more)
+### Community 3 - "app.js"
+Cohesion: 0.08
+Nodes (36): allowedOrigins, app, cookieParser, cors, express, helmet, mongoose, refreshSessionSchema (+28 more)
 
 ### Community 4 - "Sale Order Controller"
 Cohesion: 0.14
 Nodes (41): applyStockAdjustments(), buildOrderChanges(), clamp(), cleanString(), ConflictError, createSaleOrder(), customerIdOf(), deleteSaleOrder() (+33 more)
 
-### Community 5 - "units.ts"
+### Community 5 - "purchases/utils.ts"
 Cohesion: 0.12
-Nodes (20): CANONICAL_PRICE_DECIMALS, convertPrice(), formatStockWithPieces(), fromBasePieces(), PIECES_PER_UNIT, pricePerPiece(), roundCanonicalPrice(), unitLabel() (+12 more)
+Nodes (23): formatStockWithPieces(), toBasePieces(), ProductPicker(), handleKeyDown(), selectProduct(), PurchaseDetailDialog(), PurchaseDetailDialogProps, PurchaseItemsTable() (+15 more)
 
 ### Community 6 - "SuppliersView"
-Cohesion: 0.13
-Nodes (13): SuppliersPage(), SuppliersView(), applySupplierList(), confirmSupplierDelete(), handleExport(), handleSupplierSaved(), load(), downloadCsv() (+5 more)
+Cohesion: 0.12
+Nodes (16): SuppliersPage(), SupplierFilters(), SuppliersHeader(), EMPTY_SUMMARY, SuppliersView(), applySupplierList(), confirmSupplierDelete(), handleExport() (+8 more)
 
 ### Community 7 - "alert.service.js"
-Cohesion: 0.08
-Nodes (39): alertQuerySchema, listAlertsHandler(), { z }, express, router, compareAlerts(), dedupeKey(), listAlerts() (+31 more)
+Cohesion: 0.11
+Nodes (31): alertQuerySchema, alertsStreamHandler(), listAlertsHandler(), { z }, express, router, compareAlerts(), dedupeKey() (+23 more)
 
-### Community 8 - "units.ts"
-Cohesion: 0.07
-Nodes (54): apiFetch(), isAuthEndpoint(), isBrowser(), isPublicAuthPath(), redirectToExpiredSession(), refreshSession(), parseMoneyInput(), AddProductForm() (+46 more)
+### Community 8 - "EditProductModal.tsx"
+Cohesion: 0.16
+Nodes (16): initialForm, buildInitialForm(), CatalogStatus, EditProductModalProps, FormState, toDateInput(), CanonicalPrices, canonicalPricesFromProduct() (+8 more)
 
 ### Community 9 - "migrate-indexes.js"
-Cohesion: 0.26
-Nodes (14): ALERT_INDEXES, databaseNameFromUri(), findCompoundUniqueIndex(), findOldGlobalUniqueIndex(), getIndexes(), main(), mongoose, parseArgs() (+6 more)
+Cohesion: 0.20
+Nodes (16): ALERT_INDEXES, databaseNameFromUri(), findCompoundUniqueIndex(), findOldGlobalUniqueIndex(), getIndexes(), main(), mongoose, parseArgs() (+8 more)
 
 ### Community 10 - "Sales Orders View"
-Cohesion: 0.14
-Nodes (22): SalesOrdersPage(), SalesFilters(), SalesOrdersHeader(), SalesOrdersHeaderProps, SalesOrdersView(), handleCancelConfirm(), handleCreateOrder(), handleDeleteOrder() (+14 more)
+Cohesion: 0.16
+Nodes (23): SalesOrdersPage(), handleCreateSale(), handleRecordPayment(), SalesOrdersView(), handleCancelConfirm(), handleCreateOrder(), handleDeleteOrder(), handleRecordPayment() (+15 more)
 
 ### Community 11 - "OrdersTable.tsx"
-Cohesion: 0.10
-Nodes (13): CancelOrderDialog(), CancelOrderDialogProps, DeleteOrderDialog(), DeleteOrderDialogProps, OrderActionsMenu(), itemLabel(), OrdersTable(), OrdersTableProps (+5 more)
+Cohesion: 0.14
+Nodes (13): CancelOrderDialog(), CancelOrderDialogProps, DeleteOrderDialog(), DeleteOrderDialogProps, OrderActionsMenu(), itemLabel(), OrdersTable(), SalesOrder (+5 more)
 
 ### Community 12 - "Product Controller"
 Cohesion: 0.13
 Nodes (31): ensureCloudinaryConfigured(), getCloudinaryConfig(), buildProductMovement(), canonicalPriceFromBody(), ConflictError, createProduct(), deleteProduct(), destroyCloudinaryImage() (+23 more)
 
 ### Community 13 - "PurchasesView.tsx"
-Cohesion: 0.10
-Nodes (22): DeletePurchaseDialog(), DeletePurchaseDialogProps, ACTIONS, PurchaseActionsMenu(), PurchaseActionsMenuProps, PurchasesFooter(), PurchasesFooterProps, PurchasesSummary() (+14 more)
+Cohesion: 0.12
+Nodes (21): DeletePurchaseDialog(), DeletePurchaseDialogProps, ACTIONS, PurchaseActionsMenu(), PurchaseActionsMenuProps, PurchasesSummary(), PurchasesSummaryProps, PurchasesTable() (+13 more)
 
 ### Community 14 - "Package Group"
 Cohesion: 0.08
-Nodes (31): eslintConfig, dependencies, next@16.4.6, react@19.3.0, react-dom@19.3.0, devDependencies, eslint@^9, eslint-config-next@16.4.6 (+23 more)
+Nodes (30): eslintConfig, dependencies, next@16.4.6, react@19.3.0, react-dom@19.3.0, devDependencies, eslint@^9, eslint-config-next@16.4.6 (+22 more)
 
-### Community 15 - "sales-orders/types.ts"
-Cohesion: 0.17
-Nodes (22): STATUS_TABS, DATE_OPTIONS, HUB_OPTIONS, ORDER_STATUS_OPTIONS, PAYMENT_OPTIONS, PAYMENT_STATUS_OPTIONS, formatOrderTime(), pad() (+14 more)
+### Community 15 - "SalesOrdersView.tsx"
+Cohesion: 0.14
+Nodes (27): NewOrderDialog(), SalesFilters(), STATUS_TABS, SalesKpis(), SalesKpisProps, handleExport(), DateFilter, DraftOrderInput (+19 more)
 
-### Community 16 - "dashboard/types.ts"
+### Community 16 - "apiFetch"
 Cohesion: 0.22
-Nodes (16): useDashboard(), load(), fetchDashboardSnapshot(), PERIODS, ActivityItem, ActivityKind, ActivityTone, DashboardKpis (+8 more)
+Nodes (21): apiFetch(), isAuthEndpoint(), isBrowser(), isPublicAuthPath(), redirectToExpiredSession(), refreshSession(), handleDeleteCustomer(), confirmCustomerDelete() (+13 more)
 
-### Community 17 - "EditSupplierDialog.tsx"
-Cohesion: 0.15
-Nodes (10): EditSupplierDialog(), handleOpeningBalancePayment(), handleSubmit(), EditSupplierDialogProps, Field(), SelectShell(), toInput(), ProductMultiSelect() (+2 more)
+### Community 17 - "EditProductModal"
+Cohesion: 0.14
+Nodes (17): AddProductForm(), resetForm(), setPrice(), setPriceUnit(), submit(), AddProductPage(), blankForm(), emptyCanonicalPrices() (+9 more)
 
 ### Community 18 - "supplier.controller.js"
 Cohesion: 0.16
@@ -277,88 +277,88 @@ Cohesion: 0.21
 Nodes (24): cleanString(), ConflictError, createBrand(), escapeRegex(), findOwnedBrand(), getBrandById(), handleControllerError(), isTenantEnforced() (+16 more)
 
 ### Community 20 - "suppliers/utils.ts"
-Cohesion: 0.13
-Nodes (13): DeleteSupplierDialog(), DeleteSupplierDialogProps, SupplierActionsMenu(), SupplierKpis(), SupplierKpisProps, PAGE_SIZES, SuppliersFooter(), SuppliersFooterProps (+5 more)
+Cohesion: 0.14
+Nodes (14): DeleteSupplierDialog(), DeleteSupplierDialogProps, SupplierActionsMenu(), SupplierKpis(), SupplierKpisProps, PAGE_SIZES, SuppliersFooter(), SuppliersFooterProps (+6 more)
 
 ### Community 21 - "financials.js"
 Cohesion: 0.16
-Nodes (27): cleanString(), OpeningBalancePaymentConflictError, OpeningBalancePaymentNotFoundError, OpeningBalancePaymentValidationError, recordOpeningBalancePayment(), scopedFilter(), buildLegacyBalancePayment(), buildPaymentLabel() (+19 more)
+Nodes (26): cleanString(), OpeningBalancePaymentConflictError, OpeningBalancePaymentNotFoundError, OpeningBalancePaymentValidationError, recordOpeningBalancePayment(), scopedFilter(), buildLegacyBalancePayment(), buildPaymentLabel() (+18 more)
 
 ### Community 22 - "AddSupplierForm.tsx"
-Cohesion: 0.24
-Nodes (8): AddSupplierPage(), AddSupplierForm(), handleSubmit(), loadCode(), resetForm(), save(), Field(), SectionCard()
+Cohesion: 0.16
+Nodes (11): AddSupplierPage(), AddSupplierForm(), handleSubmit(), loadCode(), resetForm(), save(), Field(), SectionCard() (+3 more)
 
 ### Community 23 - "inventory/page.tsx"
-Cohesion: 0.11
-Nodes (27): InventoryEmptyState(), InventoryEmptyStateProps, InventoryKpis(), InventoryKpisProps, MovementsLedger(), StockTable(), InventoryPage(), handleAdjusted() (+19 more)
+Cohesion: 0.12
+Nodes (22): InventoryEmptyState(), InventoryEmptyStateProps, InventoryKpis(), InventoryKpisProps, MovementsLedger(), StockTable(), InventoryPage(), handleAdjusted() (+14 more)
 
 ### Community 24 - "Supplier Detail Data"
-Cohesion: 0.12
-Nodes (24): DOT_CLASSES, SupplierActivityTimelineProps, MasterProfileRow, Purchase, PurchaseDelivery, PurchaseLine, PurchaseStatus, SupplierFinancials (+16 more)
+Cohesion: 0.13
+Nodes (22): DOT_CLASSES, SupplierActivityTimelineProps, Purchase, PurchaseDelivery, PurchaseLine, PurchaseStatus, SupplierInvoiceRow, SupplierPaymentRow (+14 more)
 
 ### Community 25 - "Auth Controller"
-Cohesion: 0.21
-Nodes (17): authenticate(), getAccessToken(), createSession(), findActiveSessionBySid(), mongoose, rawId(), revokeSessionByRefreshToken(), rotateSession() (+9 more)
+Cohesion: 0.17
+Nodes (25): bcrypt, clearAuthCookies(), cookieOptions(), DUMMY_PASSWORD_HASH, login(), logout(), me(), refresh() (+17 more)
 
-### Community 26 - "customers/utils.ts"
-Cohesion: 0.11
-Nodes (21): CustomerActionsMenu(), CustomerKpis(), CustomerKpisProps, CustomersFooter(), CustomersHeader(), CustomersTable(), OutstandingCell(), CustomersView() (+13 more)
+### Community 26 - "CustomersView"
+Cohesion: 0.13
+Nodes (7): CustomersView(), handleExport(), csvCell(), customersToCsv(), downloadCsv(), filterCustomers(), getCustomerSummary()
 
 ### Community 27 - "Dashboard Utilities"
-Cohesion: 0.16
-Nodes (25): formatRs(), PERIODS, SalesOverview(), SalesOverviewProps, ActivitySeed, addDays(), chartGeometry(), collectLowStockRows() (+17 more)
+Cohesion: 0.17
+Nodes (26): load(), fetchDashboardSnapshot(), PERIODS, SalesPeriod, ActivitySeed, addDays(), collectLowStockRows(), getActivityItems() (+18 more)
 
 ### Community 28 - "inventory.controller.js"
 Cohesion: 0.16
 Nodes (21): adjustStock(), cleanString(), ConflictError, deleteStockMovement(), findOwnedMovement(), getMovements(), handleControllerError(), isTenantEnforced() (+13 more)
 
-### Community 29 - "OpeningBalancePaymentSection.tsx"
-Cohesion: 0.21
-Nodes (10): OPENING_BALANCE_PAYMENT_METHODS, formatDate(), formatRs(), newPaymentKey(), OpeningBalancePaymentSection(), handleSubmit(), OpeningBalancePaymentSectionProps, OpeningBalancePaymentInput (+2 more)
+### Community 29 - "EditSupplierDialog.tsx"
+Cohesion: 0.11
+Nodes (18): OPENING_BALANCE_PAYMENT_METHODS, formatDate(), formatRs(), newPaymentKey(), OpeningBalancePaymentSection(), handleSubmit(), OpeningBalancePaymentSectionProps, OpeningBalancePaymentInput (+10 more)
 
 ### Community 30 - "Invite Service"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (19): acceptInvite(), bcrypt, businessIdFor(), createInvite(), listInvites(), revokeInvite(), validateInvite(), normalizeEmail() (+11 more)
 
 ### Community 31 - "Auth Validator"
-Cohesion: 0.14
-Nodes (22): bcrypt, clearAuthCookies(), cookieOptions(), DUMMY_PASSWORD_HASH, login(), logout(), me(), refresh() (+14 more)
+Cohesion: 0.13
+Nodes (21): clientIp(), createLimiter(), forgotPasswordLimiter, inviteValidateLimiter, loginLimiter, optionsFor(), { rateLimit, ipKeyGenerator }, refreshLimiter (+13 more)
 
 ### Community 32 - "Pricing Contract Test"
-Cohesion: 0.10
-Nodes (20): mongoose, paymentRecordSchema, paymentRecordsField, mongoose, purchaseItemSchema, purchaseReceiptSchema, purchaseSchema, mongoose (+12 more)
+Cohesion: 0.09
+Nodes (27): authTokenSchema, mongoose, customerSchema, mongoose, mongoose, paymentRecordSchema, paymentRecordsField, mongoose (+19 more)
 
 ### Community 33 - "Brands View"
 Cohesion: 0.11
 Nodes (10): BrandsPage(), BrandFilters(), BrandsHeader(), BrandsHeaderProps, BrandStatusDialog(), BrandsView(), confirmStatus(), FormState (+2 more)
 
 ### Community 34 - "products/types.ts"
-Cohesion: 0.21
-Nodes (11): fetchInventoryProducts(), Product, usePurchaseLookups(), loadProducts(), loadSuppliers(), useProductLookup(), load(), DropdownPosition (+3 more)
+Cohesion: 0.18
+Nodes (9): parseMoneyInput(), Product, DropdownPosition, ProductPickerProps, DropdownPosition, formatPrice(), DropdownPosition, ProductMultiSelectProps (+1 more)
 
 ### Community 35 - "customer.controller.js"
-Cohesion: 0.14
-Nodes (30): buildCustomerChanges(), CITIES, cleanString(), createCustomer(), CUSTOMER_TYPES, customerResponse(), deleteCustomer(), financialBusinessId() (+22 more)
+Cohesion: 0.15
+Nodes (31): buildCustomerChanges(), CITIES, cleanString(), createCustomer(), CUSTOMER_TYPES, customerResponse(), deleteCustomer(), financialBusinessId() (+23 more)
 
 ### Community 36 - "customers/types.ts"
-Cohesion: 0.16
-Nodes (26): EMPTY_FORM, CustomerFilters(), EditCustomerDialogProps, BALANCE_TABS, CITY_OPTIONS, CUSTOMER_TYPE_OPTIONS, ROUTE_FILTER_OPTIONS, ROUTE_OPTIONS (+18 more)
+Cohesion: 0.26
+Nodes (12): City, CreateCustomerInput, CreditStatus, CustomerDto, CustomerFilters, CustomerRoute, CustomerStatus, CustomerSummary (+4 more)
 
 ### Community 37 - "create-owner.js"
-Cohesion: 0.10
-Nodes (26): bcrypt, main(), mongoose, normalizeEmail(), parseArgs(), path, runCreateOwner(), slugify() (+18 more)
+Cohesion: 0.15
+Nodes (16): bcrypt, main(), mongoose, normalizeEmail(), parseArgs(), path, runCreateOwner(), slugify() (+8 more)
 
 ### Community 38 - "Payment Integrity Test"
 Cohesion: 0.18
 Nodes (15): cookieHeader(), createCustomer(), createProduct(), createPurchase(), createSale(), createSupplier(), customerPayload(), loginAs() (+7 more)
 
-### Community 39 - "app.js"
-Cohesion: 0.11
-Nodes (13): allowedOrigins, app, cookieParser, cors, express, helmet, isPlaceholder(), REQUIRED_SECRETS (+5 more)
+### Community 39 - "alert-events.service.js"
+Cohesion: 0.07
+Nodes (45): isPlaceholder(), REQUIRED_SECRETS, validateAuthEnv(), http, path, startServer(), accessTokenExpiresAtMs(), addToRegistry() (+37 more)
 
-### Community 40 - "rate-limit.middleware.js"
-Cohesion: 0.28
-Nodes (8): clientIp(), createLimiter(), forgotPasswordLimiter, inviteValidateLimiter, loginLimiter, optionsFor(), { rateLimit, ipKeyGenerator }, refreshLimiter
+### Community 40 - "inventory.service.ts"
+Cohesion: 0.15
+Nodes (18): AdjustStockPanel(), changeDirection(), changeQuantity(), changeUnit(), clampQuantity(), handleSubmit(), stepQuantity(), StockMovementDto (+10 more)
 
 ### Community 41 - "Brands Utilities"
 Cohesion: 0.19
@@ -369,32 +369,32 @@ Cohesion: 0.22
 Nodes (18): useBrands(), load(), UseBrandsOptions, assertOk(), BrandQueryOptions, BrandSearchResult, createBrand(), extractBrand() (+10 more)
 
 ### Community 43 - "supplier.service.ts"
-Cohesion: 0.41
-Nodes (13): assertOk(), createSupplier(), deleteSupplier(), fetchNextSupplierCode(), fetchSupplier(), fetchSuppliers(), formatDate(), readJson() (+5 more)
+Cohesion: 0.29
+Nodes (16): usePurchaseLookups(), loadProducts(), loadSuppliers(), assertOk(), createSupplier(), deleteSupplier(), fetchNextSupplierCode(), fetchSupplier() (+8 more)
 
 ### Community 44 - "Tsconfig Group"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
 ### Community 45 - "Units Group"
-Cohesion: 0.21
-Nodes (20): orderedBaseQuantityOf(), receivedBaseQuantityOf(), receivingProgress(), assertPositiveQuantity(), CANONICAL_UNITS, cleanString(), convertPrice(), formatStock() (+12 more)
+Cohesion: 0.26
+Nodes (15): assertPositiveQuantity(), CANONICAL_UNITS, convertPrice(), formatStock(), fromBasePieces(), normalizeQuantity(), parseCanonicalPrice(), parseMoneyInput() (+7 more)
 
 ### Community 46 - "financials.js"
-Cohesion: 0.21
-Nodes (21): evaluateCustomerCreditLimit(), nonNegativeMoney(), aggregateCustomerFinancials(), aggregateSupplierFinancials(), deriveCustomerFinancialSummary(), deriveSupplierFinancialSummary(), mongoose, nonNegativeMoney() (+13 more)
+Cohesion: 0.22
+Nodes (19): evaluateCustomerCreditLimit(), nonNegativeMoney(), aggregateCustomerFinancials(), aggregateSupplierFinancials(), deriveCustomerFinancialSummary(), deriveSupplierFinancialSummary(), mongoose, nonNegativeMoney() (+11 more)
 
 ### Community 47 - "Password Reset Service"
-Cohesion: 0.23
-Nodes (14): bcrypt, forgotPassword(), resetPassword(), isConfigured(), { Resend }, resendClient(), sendEmail(), consumePasswordResetToken() (+6 more)
+Cohesion: 0.22
+Nodes (13): bcrypt, forgotPassword(), resetPassword(), isConfigured(), { Resend }, resendClient(), sendEmail(), consumePasswordResetToken() (+5 more)
 
 ### Community 48 - "AdjustStockPanel.tsx"
-Cohesion: 0.08
-Nodes (29): AdjustStockPanel(), changeDirection(), changeQuantity(), changeUnit(), clampQuantity(), handleSubmit(), stepQuantity(), AdjustStockPanelProps (+21 more)
+Cohesion: 0.09
+Nodes (21): AdjustStockPanelProps, Direction, FILTERS, MOVEMENT_BADGE_CLASS, MOVEMENT_ROW_CLASS, MovementFilter, MovementsLedgerProps, SEVERITY_ORDER (+13 more)
 
 ### Community 49 - "alerts/index.ts"
-Cohesion: 0.22
-Nodes (13): AlertsContext, AlertsContextValue, assertOk(), fetchAlerts(), JsonObject, numberOr(), readJson(), AlertCategory (+5 more)
+Cohesion: 0.15
+Nodes (23): AlertsContext, AlertsContextValue, AlertsProvider(), load(), emptyStreamState(), instanceFromEventId(), StreamState, assertOk() (+15 more)
 
 ### Community 50 - "brands/types.ts"
 Cohesion: 0.18
@@ -405,8 +405,8 @@ Cohesion: 0.36
 Nodes (11): cookieHeader(), createCustomer(), createProduct(), createPurchase(), createSale(), createSupplier(), loginAs(), payCustomer() (+3 more)
 
 ### Community 52 - "CustomerAutocompleteProps"
-Cohesion: 0.24
-Nodes (5): load(), fetchCustomers(), CustomerAutocompleteProps, useCustomerLookup(), load()
+Cohesion: 0.25
+Nodes (4): CustomerAutocomplete(), handleKeyDown(), selectCustomer(), CustomerAutocompleteProps
 
 ### Community 53 - "BrandDetailDialog.tsx"
 Cohesion: 0.17
@@ -417,48 +417,48 @@ Cohesion: 0.22
 Nodes (10): cookieHeader(), createApiProduct(), createApiSupplier(), loginAs(), purchasePayload(), randomSuffix(), request, seedAuth() (+2 more)
 
 ### Community 55 - "customer.service.ts"
-Cohesion: 0.13
-Nodes (25): AddCustomerForm(), handleSubmit(), loadCode(), resetForm(), Field(), SectionCard(), SelectShell(), handleDeleteCustomer() (+17 more)
+Cohesion: 0.14
+Nodes (21): AddCustomerForm(), handleSubmit(), loadCode(), resetForm(), EMPTY_FORM, Field(), SectionCard(), SelectShell() (+13 more)
 
 ### Community 56 - "Auth Api"
 Cohesion: 0.14
 Nodes (14): Auth API Contract, Auth Identity Model, Invite Role Rules, Auth OpenAPI Contract, Origin And Referer Check, Password Reset Flow, Auth Phase 3 Endpoints, Auth Rate Limits (+6 more)
 
 ### Community 57 - "backend/package.json"
-Cohesion: 0.10
-Nodes (27): dependencies, bcryptjs@^2.4.3, cloudinary@^2.5.1, cookie-parser@^1.4.7, cors@^2.8.5, express@^4.21.2, express-rate-limit@^8.7.5, helmet@^8.3.0 (+19 more)
+Cohesion: 0.06
+Nodes (43): dependencies, bcryptjs@^2.4.3, cloudinary@^2.5.1, cookie-parser@^1.4.7, cors@^2.8.5, dotenv@^16.6.1, express@^4.21.2, express-rate-limit@^8.7.5 (+35 more)
 
 ### Community 58 - "User Controller"
-Cohesion: 0.50
-Nodes (7): businessIdFor(), canManage(), changeRole(), deactivateUser(), listUsers(), revokeAllSessionsForUser(), toUserDto()
+Cohesion: 0.31
+Nodes (11): businessIdFor(), canManage(), changeRole(), deactivateUser(), listUsers(), authenticate(), getAccessToken(), findActiveSessionBySid() (+3 more)
 
-### Community 59 - "pricing-contract.test.js"
-Cohesion: 0.26
-Nodes (9): customerSchema, mongoose, createCustomerRequest(), createProduct(), customerPayload(), randomSuffix(), request, customerSeed() (+1 more)
+### Community 59 - "alert-engine.test.js"
+Cohesion: 0.15
+Nodes (10): makeCustomer(), makeProduct(), makePurchase(), makeSale(), makeSupplier(), mongoose, nextSuffix(), NOW (+2 more)
 
 ### Community 60 - "BrandAutocomplete.tsx"
 Cohesion: 0.19
 Nodes (9): BrandAutocomplete(), handleKeyDown(), selectBrand(), BrandAutocompleteProps, DropdownPosition, BRAND_SEARCH_LIMIT, dedupeBrands(), useBrandSearch() (+1 more)
 
-### Community 61 - "useCustomerProfile"
-Cohesion: 0.36
-Nodes (8): useCustomerProfile(), load(), fetchCustomer(), applyCustomerOrderMetrics(), customerMatchesOrder(), findCustomerForOrder(), phoneDigits(), handleOpenCustomer()
+### Community 61 - "customers/utils.ts"
+Cohesion: 0.14
+Nodes (19): CustomerActionsMenu(), CustomerKpis(), CustomerKpisProps, CustomersTable(), OutstandingCell(), DeleteCustomerDialogProps, useCustomerProfile(), load() (+11 more)
 
 ### Community 62 - "CustomerProfile.tsx"
-Cohesion: 0.22
-Nodes (13): CustomerAccountDossier(), CustomerAccountDossierProps, DetailRow(), TONE_CLASSES, CustomerNotes(), CustomerNotesProps, TONE_CLASSES, buildCustomerActivity() (+5 more)
+Cohesion: 0.18
+Nodes (17): CustomerAccountDossier(), CustomerAccountDossierProps, DetailRow(), TONE_CLASSES, CustomerNotes(), CustomerNotesProps, TONE_CLASSES, CustomerProfileSummary() (+9 more)
 
 ### Community 63 - "alerts/utils.ts"
-Cohesion: 0.14
-Nodes (21): PERCENT_METRIC_KEYS, AlertMetric, CATEGORY_METRIC_PRIORITY, CATEGORY_VALUES, ENTITY_VALUES, formatCurrency(), formatMetricNumber(), formatMetricValue() (+13 more)
+Cohesion: 0.15
+Nodes (20): AlertMetric, CATEGORY_METRIC_PRIORITY, CATEGORY_VALUES, ENTITY_VALUES, formatCurrency(), formatMetricNumber(), formatMetricValue(), formatPercentage() (+12 more)
 
 ### Community 64 - "migrate-auth-tenancy.js"
 Cohesion: 0.27
 Nodes (12): applyBackfill(), collectCounts(), databaseNameFromUri(), main(), missingBusinessIdFilter(), mongoose, parseArgs(), path (+4 more)
 
 ### Community 65 - "mongoose"
-Cohesion: 0.15
-Nodes (17): clearTestDB(), connectTestDB(), databaseNameFromUri(), disconnectTestDB(), mongoose, redactUri(), resolveTestDatabase(), bcrypt (+9 more)
+Cohesion: 0.18
+Nodes (14): clearTestDB(), connectTestDB(), databaseNameFromUri(), disconnectTestDB(), mongoose, redactUri(), resolveTestDatabase(), bcrypt (+6 more)
 
 ### Community 66 - "Origin Middleware"
 Cohesion: 0.22
@@ -469,40 +469,36 @@ Cohesion: 0.70
 Nodes (4): enforceTenantAuth(), hasValidBusinessContext(), isEnabled(), requireRoleWhenEnforced()
 
 ### Community 68 - "AlertItemCard.tsx"
-Cohesion: 0.18
-Nodes (16): AlertItemCard(), ACTION_LABELS, CATEGORY_ICONS, CATEGORY_LABELS, CURRENCY_METRIC_KEYS, DATE_METRIC_KEYS, ENTITY_LABELS, METRIC_LABELS (+8 more)
+Cohesion: 0.17
+Nodes (17): AlertItemCard(), ACTION_LABELS, CATEGORY_ICONS, CATEGORY_LABELS, CURRENCY_METRIC_KEYS, DATE_METRIC_KEYS, ENTITY_LABELS, METRIC_LABELS (+9 more)
 
 ### Community 69 - "Supplier Financials Test"
 Cohesion: 0.33
 Nodes (10): cookieHeader(), createProduct(), createPurchase(), createSupplier(), item(), loginAs(), purchasePayload(), randomSuffix() (+2 more)
 
-### Community 70 - "purchases/utils.ts"
-Cohesion: 0.29
-Nodes (12): handlePurchaseDateChange(), addDays(), calculateLineTotal(), calculatePurchaseTotals(), effectiveLineUnitPrice(), hubKeyFromString(), lineSubtotal(), matchesDateRange() (+4 more)
+### Community 70 - "products/page.tsx"
+Cohesion: 0.31
+Nodes (13): DetailItem(), Flag(), ProductDetailModal(), handleDelete(), ProductsPage(), ProductsPageContent(), load(), formatDate() (+5 more)
 
 ### Community 71 - "Receive Purchase Dialog"
 Cohesion: 0.24
 Nodes (8): initialValues(), itemKey(), ReceivedValues, ReceivePurchaseDialog(), handleSubmit(), receiveAll(), ReceivePurchaseDialogProps, PurchaseReceiveInput
 
 ### Community 72 - "OrderFormDialog.tsx"
-Cohesion: 0.12
-Nodes (22): normalizeUnit(), priceForUnit(), roundMoney(), CustomerAutocomplete(), handleKeyDown(), selectCustomer(), NewOrderDialog(), NewOrderDialogProps (+14 more)
+Cohesion: 0.10
+Nodes (25): canonicalSalePrice(), EditableItem, emptyItem(), OrderFormDialog(), addItem(), applyExactProductMatch(), handleSubmit(), productForItem() (+17 more)
 
 ### Community 73 - "apiFetch"
-Cohesion: 0.18
-Nodes (23): save(), PurchasesView(), applyUpdatedPurchase(), handleAction(), handleDeleteConfirm(), handleExport(), handlePaymentConfirm(), handleReceiveConfirm() (+15 more)
-
-### Community 74 - "ProductAutocomplete.tsx"
-Cohesion: 0.22
-Nodes (6): DropdownPosition, formatPrice(), ProductAutocomplete(), handleKeyDown(), selectProduct(), ProductAutocompleteProps
+Cohesion: 0.15
+Nodes (24): PurchasesPage(), save(), PurchasesView(), applyUpdatedPurchase(), handleAction(), handleDeleteConfirm(), handleExport(), handlePaymentConfirm() (+16 more)
 
 ### Community 75 - "Customer Financials Test"
 Cohesion: 0.35
 Nodes (9): cookieHeader(), createCustomer(), createProduct(), createSale(), customerPayload(), loginAs(), randomSuffix(), request (+1 more)
 
 ### Community 76 - "react"
-Cohesion: 0.16
-Nodes (17): DateTextInput(), commit(), DateTextInputProps, PurchaseContextCard(), PurchasePreviewDialog(), PurchasePreviewDialogProps, PurchaseSummaryCard(), SupplierAutocomplete() (+9 more)
+Cohesion: 0.22
+Nodes (11): PurchaseContextCard(), PurchasePreviewDialog(), PurchasePreviewDialogProps, PurchaseSummaryCard(), SupplierAutocomplete(), handleKeyDown(), selectSupplier(), SupplierAutocompleteProps (+3 more)
 
 ### Community 77 - "Inventory Api"
 Cohesion: 0.20
@@ -516,13 +512,13 @@ Nodes (9): Purchase Standalone Compensation, Centralized Financial Recalculation
 Cohesion: 0.20
 Nodes (8): Cloudinary Upload Requirements, Feature Based Architecture, Next.js Breaking Changes Notice, Frontend Agent Rules, API Service Layer Rules, State Management Priority, TypeScript Rules, Cloudinary Configuration
 
-### Community 80 - "profile-ui.tsx"
-Cohesion: 0.27
-Nodes (10): CustomerProfileSummary(), CustomerProfileSummaryProps, getCustomerFinancials(), paymentTermsLabel(), PROFILE_CARD, PROFILE_METRIC_GRID, ProfileMetric(), SupplierDetailSummary() (+2 more)
+### Community 80 - "SupplierDetailSummary.tsx"
+Cohesion: 0.47
+Nodes (5): ProfileMetric(), SupplierDetailSummary(), SupplierDetailSummaryProps, SupplierFinancials, formatNumber()
 
 ### Community 81 - "next"
-Cohesion: 0.18
-Nodes (13): DashboardPage(), CriticalLowStock(), DashboardQuickActions(), DashboardView(), DataSourceStrip(), ICON, OperationalActivity(), TONE_CLASS (+5 more)
+Cohesion: 0.15
+Nodes (21): DashboardPage(), CriticalLowStock(), DashboardQuickActions(), DashboardView(), DataSourceStrip(), ICON, OperationalActivity(), TONE_CLASS (+13 more)
 
 ### Community 82 - "Skill Group"
 Cohesion: 0.22
@@ -541,8 +537,8 @@ Cohesion: 0.22
 Nodes (8): businessId Isolation Boundary, Planned Compound Unique Indexes, Tenancy Foundation Phase 5, Tenant Helpers, Index Migration Script, Auth Tenancy Migration, Planned Number Generator Scoping, Tenant Migration Operator Checklist
 
 ### Community 86 - "stock-integrity.test.js"
-Cohesion: 0.13
-Nodes (13): mongoose, productSchema, mongoose, stockMovementSchema, cookieHeader(), createProductAs(), loginAs(), mongoose (+5 more)
+Cohesion: 0.07
+Nodes (26): mongoose, productSchema, mongoose, stockMovementSchema, createCustomerRequest(), createProduct(), customerPayload(), randomSuffix() (+18 more)
 
 ### Community 87 - "Brand"
 Cohesion: 0.22
@@ -554,7 +550,7 @@ Nodes (8): First Owner Bootstrap Contract, Auth Phase 8 Deferrals, Auth Foundati
 
 ### Community 92 - "SupplierPurchaseLedger.tsx"
 Cohesion: 0.29
-Nodes (9): priceBasisLabel(), PROFILE_BUTTON_SECONDARY, exportPurchases(), FILTERS, PurchaseRow(), STATUS_TONES, StatusFilter, SupplierPurchaseLedger() (+1 more)
+Nodes (6): PROFILE_BUTTON_SECONDARY, exportPurchases(), FILTERS, STATUS_TONES, StatusFilter, SupplierPurchaseLedgerProps
 
 ### Community 93 - "Templates Group"
 Cohesion: 0.61
@@ -572,21 +568,25 @@ Nodes (7): Brand DTO, Brands API Contract, Cross Business Brand Returns 404, Bra
 Cohesion: 0.29
 Nodes (6): Sale Order Endpoints, Sale Payment Stock Invariance, Conditional Atomic Payment Updates, Legacy Paid Balance Migration, Embedded Payment Record Schema, Phase 2 Internal Payment Accounting
 
+### Community 97 - "SalesOverview.tsx"
+Cohesion: 0.26
+Nodes (10): formatCompactRs(), formatRs(), DashboardKpis(), Trend(), RecentOrders(), RecentOrdersProps, PERIODS, SalesOverview() (+2 more)
+
 ### Community 101 - "AppShell"
-Cohesion: 0.18
-Nodes (13): AppShell(), intelligenceMenu, mainMenu, NavGroup(), NavItem, roleLabel(), SidebarIcon(), sidebarIcons (+5 more)
+Cohesion: 0.19
+Nodes (11): AppShell(), intelligenceMenu, mainMenu, NavGroup(), NavItem, roleLabel(), SidebarIcon(), sidebarIcons (+3 more)
 
 ### Community 102 - "Customers Api"
 Cohesion: 0.33
 Nodes (6): Customers API Contract, Customer Create Rules, Customer DTO, Customer Ledger Code, Customer Phone Normalization, Customer Update Preservation
 
 ### Community 103 - "SupplierDetailPage.tsx"
-Cohesion: 0.17
-Nodes (14): BADGE_TONES, METRIC_SURFACES, PROFILE_BUTTON_PRIMARY, PROFILE_BUTTON_QUIET, PROFILE_NUMERIC, PROFILE_SUBHEADER, ProfileTabItem, ProfileTone (+6 more)
+Cohesion: 0.15
+Nodes (12): BADGE_TONES, METRIC_SURFACES, PROFILE_BUTTON_DANGER_ICON, PROFILE_BUTTON_ICON, PROFILE_BUTTON_PRIMARY, PROFILE_BUTTON_QUIET, PROFILE_NUMERIC, ProfileTabItem (+4 more)
 
 ### Community 105 - "CreatePurchaseView"
-Cohesion: 0.30
-Nodes (15): availableStock(), CreatePurchaseView(), addProductRow(), handleBarcodeScan(), handleProductSelect(), handleRemoveItem(), handleSupplierQueryChange(), handleSupplierSelect() (+7 more)
+Cohesion: 0.20
+Nodes (20): normalizeUnit(), CreatePurchasePage(), availableStock(), CreatePurchaseView(), addProductRow(), handleBarcodeScan(), handleProductSelect(), handlePurchaseDateChange() (+12 more)
 
 ### Community 107 - "EditOrderDialog.tsx"
 Cohesion: 0.40
@@ -608,61 +608,53 @@ Nodes (4): PURCHASE_FLOW, PURCHASE_STATUSES, SALE_FLOW, SALE_STATUSES
 Cohesion: 0.40
 Nodes (5): Auth Phases 1 And 2, Invite Only Registration, JWT Refresh Session Lifecycle, Phase 8 Auth Deferrals, Auth And Tenant Rollout Flags
 
-### Community 115 - "sales-orders/utils.ts"
-Cohesion: 0.18
-Nodes (11): SalesKpis(), SalesKpisProps, handleExport(), downloadCsv(), escapeCsv(), filterOrders(), getSalesKpis(), OrderFilters (+3 more)
+### Community 115 - "units.ts"
+Cohesion: 0.23
+Nodes (11): CANONICAL_PRICE_DECIMALS, convertPrice(), fromBasePieces(), PIECES_PER_UNIT, priceForUnit(), pricePerPiece(), roundCanonicalPrice(), roundMoney() (+3 more)
 
 ### Community 116 - "Implementation Progress"
 Cohesion: 0.50
 Nodes (4): Conditional Role Authorization, Lifecycle Transition Rules, Phase 4 Sales And Purchase Lifecycle Integrity, Tenant Fail Closed
 
 ### Community 117 - "SupplierDetailPage.tsx"
-Cohesion: 0.15
-Nodes (15): CustomerProfilePage(), SupplierProfilePage(), CustomerProfile(), handleCreateSale(), handleRecordPayment(), CustomerProfileProps, ProfileTab, TABS (+7 more)
+Cohesion: 0.18
+Nodes (15): CustomerProfilePage(), SupplierProfilePage(), CustomerProfile(), ProfileEmptyState(), ProfileErrorState(), ProfileLoadingState(), ProfileMetaItem(), ProfileTabs() (+7 more)
 
-### Community 118 - "setup-dotenv.test.js"
-Cohesion: 0.17
-Nodes (9): dotenv@^16.6.1, backendDir, dotenv, envPath, { execFileSync }, fs, path, setupPath (+1 more)
+### Community 118 - "alert-stream.test.js"
+Cohesion: 0.08
+Nodes (20): authFor(), frameOf(), fs, makeRequest(), makeResponse(), mongoose, openStream(), parseFrames() (+12 more)
 
-### Community 119 - "stock-integrity.test.js"
+### Community 119 - "formatDate"
 Cohesion: 0.25
-Nodes (7): moveCount(), movementsFor(), productApiPayload(), randomSku(), request, seedProduct(), seedSupplier()
+Nodes (7): DateTextInput(), commit(), DateTextInputProps, PurchaseReceiptsDialog(), PurchaseReceiptsDialogProps, formatDate(), toIsoDate()
 
 ### Community 120 - "AlertsView.tsx"
 Cohesion: 0.38
 Nodes (7): NotificationsPage(), AlertsHeader(), AlertsList(), AlertsView(), useAlerts(), formatAlertCount(), formatAlertTime()
 
-### Community 121 - "StockTable.tsx"
-Cohesion: 0.20
-Nodes (8): SEVERITY_ORDER, SortKey, STATUS_BADGE_CLASS, STATUS_BAR_CLASS, STATUS_ROW_CLASS, STATUS_VALUE_CLASS, StockTableProps, STOCK_STATUS_META
+### Community 121 - "subscribeAlertsStream"
+Cohesion: 0.36
+Nodes (7): integerOr(), parseFrame(), subscribeAlertsStream(), connect(), notifyClose(), processFrame(), scheduleReconnect()
 
 ### Community 122 - "suppliers/types.ts"
 Cohesion: 0.16
-Nodes (25): EMPTY_FORM, FieldProps, PAYABLE_TABS, SupplierFilters(), EMPTY_SUMMARY, GRACE_DAY_OPTIONS, HUB_OPTIONS, PAYMENT_TERM_OPTIONS (+17 more)
+Nodes (23): EMPTY_FORM, FieldProps, PAYABLE_TABS, GRACE_DAY_OPTIONS, HUB_OPTIONS, PAYMENT_TERM_OPTIONS, REGION_FILTER_OPTIONS, SORT_OPTIONS (+15 more)
 
 ### Community 123 - "RecordPaymentDialog.tsx"
-Cohesion: 0.29
-Nodes (4): newPaymentKey(), RecordPaymentDialog(), RecordPaymentDialogProps, PAYMENT_METHODS
-
-### Community 124 - "scripts"
-Cohesion: 0.25
-Nodes (8): scripts, create-owner, dev, migrate:auth-tenancy, migrate:indexes, start, test, test:watch
+Cohesion: 0.33
+Nodes (3): newPaymentKey(), RecordPaymentDialog(), RecordPaymentDialogProps
 
 ### Community 125 - "Window Group"
 Cohesion: 1.00
 Nodes (3): Three window-control dots depicted in the icon, Window Icon SVG (16x16 gray line-art), Window frame glyph depicted in the icon
 
+### Community 127 - "CustomersView.tsx"
+Cohesion: 0.15
+Nodes (13): CustomerFilters(), CustomersFooter(), CustomersFooterProps, CustomersHeader(), CustomersHeaderProps, BALANCE_TABS, PAGE_SIZES, ROUTE_FILTER_OPTIONS (+5 more)
+
 ### Community 139 - "purchases/types.ts"
-Cohesion: 0.09
-Nodes (18): CreatePurchaseHeader(), CreatePurchaseHeaderProps, PurchaseReceiptsDialog(), PurchaseReceiptsDialogProps, newPaymentKey(), RecordPurchasePaymentDialog(), RecordPurchasePaymentDialogProps, PAYMENT_METHODS (+10 more)
-
-### Community 140 - "layout.tsx"
-Cohesion: 0.29
-Nodes (6): inter, jetbrainsMono, metadata, RootLayout(), AlertsProvider(), load()
-
-### Community 142 - "devDependencies"
-Cohesion: 0.33
-Nodes (6): devDependencies, jest@^30.5.2, nodemon@^3.1.9, supertest@^7.3.2, jest, nodemon
+Cohesion: 0.12
+Nodes (12): CreatePurchaseHeader(), CreatePurchaseHeaderProps, newPaymentKey(), RecordPurchasePaymentDialog(), RecordPurchasePaymentDialogProps, PAYMENT_METHODS, PURCHASE_FORM_STATUSES, CreatePurchasePayload (+4 more)
 
 ## Ambiguous Edges - Review These
 - `Movement Deletion Contract` → `Compensating Stock Movement Reversal`  [AMBIGUOUS]
@@ -672,22 +664,22 @@ Nodes (6): devDependencies, jest@^30.5.2, nodemon@^3.1.9, supertest@^7.3.2, jest
 
 ## Knowledge Gaps
 - **79 isolated node(s):** `Customer DTO`, `Customer Ledger Code`, `Customer Phone Normalization`, `Customer Update Preservation`, `Supplier Code Generator` (+74 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 729 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **28 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 747 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `react` to `auth.service.ts`, `CustomerProfile.tsx`, `units.ts`, `units.ts`, `Sales Orders View`, `purchases/types.ts`, `OrdersTable.tsx`, `PurchasesView.tsx`, `Package Group`, `sales-orders/types.ts`, `dashboard/types.ts`, `EditSupplierDialog.tsx`, `suppliers/utils.ts`, `inventory/page.tsx`, `customers/utils.ts`, `Dashboard Utilities`, `OpeningBalancePaymentSection.tsx`, `Brands View`, `products/types.ts`, `customers/types.ts`, `Brands Utilities`, `Brand Service`, `AdjustStockPanel.tsx`, `alerts/index.ts`, `brands/types.ts`, `CustomerAutocompleteProps`, `BrandDetailDialog.tsx`, `BrandAutocomplete.tsx`, `useCustomerProfile`, `Receive Purchase Dialog`, `OrderFormDialog.tsx`, `ProductAutocomplete.tsx`, `Brand`, `SupplierPurchaseLedger.tsx`, `AppShell`, `SupplierDetailPage.tsx`, `SupplierDetailPage.tsx`, `StockTable.tsx`, `suppliers/types.ts`, `RecordPaymentDialog.tsx`?**
-  _High betweenness centrality (0.143) - this node is a cross-community bridge._
+- **Why does `react` connect `OrdersTable.tsx` to `auth.service.ts`, `CustomerProfile.tsx`, `purchases/utils.ts`, `SuppliersView`, `EditProductModal.tsx`, `purchases/types.ts`, `PurchasesView.tsx`, `Package Group`, `SalesOrdersView.tsx`, `apiFetch`, `suppliers/utils.ts`, `inventory/page.tsx`, `EditSupplierDialog.tsx`, `Brands View`, `products/types.ts`, `Brands Utilities`, `Brand Service`, `supplier.service.ts`, `AdjustStockPanel.tsx`, `alerts/index.ts`, `brands/types.ts`, `CustomerAutocompleteProps`, `BrandDetailDialog.tsx`, `customer.service.ts`, `BrandAutocomplete.tsx`, `customers/utils.ts`, `products/page.tsx`, `Receive Purchase Dialog`, `OrderFormDialog.tsx`, `apiFetch`, `react`, `next`, `Brand`, `SupplierPurchaseLedger.tsx`, `SalesOverview.tsx`, `AppShell`, `SupplierDetailPage.tsx`, `CreatePurchaseView`, `SupplierDetailPage.tsx`, `formatDate`, `suppliers/types.ts`, `RecordPaymentDialog.tsx`, `CustomersView.tsx`?**
+  _High betweenness centrality (0.145) - this node is a cross-community bridge._
 - **What connects `Customer DTO`, `Customer Ledger Code`, `Customer Phone Normalization` to the rest of the system?**
   _79 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `auth.service.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06448412698412699 - nodes in this community are weakly interconnected._
-- **Why does `next` connect `next` to `auth.service.ts`, `AlertItemCard.tsx`, `AppShell`, `customers/types.ts`, `suppliers/types.ts`, `units.ts`, `SupplierDetailPage.tsx`, `Sales Orders View`, `layout.tsx`, `react`, `PurchasesView.tsx`, `Package Group`, `proxy.ts`, `SupplierDetailPage.tsx`, `Brand`, `customers/utils.ts`, `BrandAutocomplete.tsx`?**
-  _High betweenness centrality (0.041) - this node is a cross-community bridge._
-- **Should `Purchase Controller` be split into smaller, more focused modules?**
-  _Cohesion score 0.11654135338345864 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
+- **Why does `apiFetch()` connect `apiFetch` to `auth.service.ts`, `products/page.tsx`, `inventory.service.ts`, `EditProductModal.tsx`, `Brand Service`, `apiFetch`, `Sales Orders View`, `supplier.service.ts`, `EditProductModal`, `alerts/index.ts`, `customer.service.ts`, `inventory/page.tsx`, `subscribeAlertsStream`?**
+  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+- **Should `CustomerProfile.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.14942528735632185 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._

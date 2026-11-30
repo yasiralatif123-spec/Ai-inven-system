@@ -18,7 +18,8 @@ The router uses the same `enforceTenantAuth` gate as the other business APIs:
 - Both `AUTH_ENFORCEMENT=true` and `TENANT_ENFORCEMENT=true`: every source query
   is scoped to `req.auth.businessId`. Cross-tenant records never appear.
 
-`GET /api/alerts` is the only endpoint. No source document is written.
+`GET /api/alerts` returns alert content; `GET /api/alerts/stream` is a
+metadata-only invalidation stream. Neither endpoint writes a source document.
 
 ## Query parameters
 
@@ -193,6 +194,64 @@ Reads use `.lean()` projections and additive, non-unique indexes managed only by
 `npm run migrate:indexes`. The app never calls `syncIndexes()` at startup and
 the migration performs no reset, drop, or historical rewrite. `limit` is capped
 at 200 so unbounded alert lists cannot be requested.
+
+## Invalidation stream
+
+`GET /api/alerts/stream` is an SSE endpoint behind the same `enforceTenantAuth`
+gate. It sends only invalidation metadata; it never sends alerts, alert IDs,
+entity IDs, names, messages, amounts, business names, or any other tenant
+identity. The client must call `GET /api/alerts?limit=200` after an event to read
+authoritative alert content.
+
+Subscription identity comes exclusively from authenticated server-side
+`req.auth.businessId` and `req.auth.sid`. Query parameters, client headers, and
+event payloads are never used to choose a tenant channel. With
+`AUTH_ENFORCEMENT=false`, all streams share a single legacy channel.
+
+### Event frames
+
+```text
+retry: 5000
+
+id: 7f3a...:12
+event: hello
+data: {"instanceId":"7f3a...","version":12}
+
+id: 7f3a...:13
+event: alerts-changed
+data: {"version":13,"reason":"stock-adjusted","timestamp":"2026-11-30T10:00:00.000Z"}
+
+: keep-alive
+```
+
+- `hello` carries the process instance ID and the current tenant version.
+- `alerts-changed` carries only `version`, `reason`, and `timestamp`.
+- Event IDs are opaque `<instanceId>:<version>` values and contain no tenant
+  identity.
+- Heartbeat comments keep proxies from timing out an idle stream.
+- Clients send `Last-Event-ID` on reconnect and compare the `hello` version and
+  instance ID with their last applied state to resync after missed events or a
+  backend restart.
+- Duplicate or older versions are ignored.
+
+### Lifecycle
+
+- Streams close when the access token used to open them expires. Reconnect goes
+  through the frontend's existing `apiFetch` 401-refresh path.
+- Logout, `revokeSessionBySid`, `revokeSessionByRefreshToken`, and
+  `revokeAllSessionsForUser` close affected streams immediately from the
+  centralized session revocation boundary.
+- Registration and user-wide revocation share an in-process per-user lock. A
+  stream is rechecked against the database and registered under that lock; user
+  revocation commits to the database first, then closes streams under the same
+  lock. A racing stream cannot remain authorized.
+- Heartbeat revalidation is a fallback for out-of-band database changes and
+  checks each distinct `sid` and user once per tick, not once per stream.
+- A UTC-day tick publishes a lightweight invalidation to active tenants so
+  time-based expiry and delayed-order alerts can be refreshed without any alert
+  recomputation on the server.
+- The hub, its locks, and its timers are single-process only. Multi-process
+  deployments require shared pub/sub and distributed coordination.
 
 ## Deferred
 

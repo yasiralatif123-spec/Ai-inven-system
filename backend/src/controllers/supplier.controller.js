@@ -10,6 +10,7 @@ const {
   OpeningBalancePaymentConflictError,
   OpeningBalancePaymentNotFoundError,
 } = require("../utils/opening-balance-payments");
+const { publishAlertsChanged } = require("../services/alert-events.service");
 
 function isTenantEnforced(req) {
   return req.tenantEnforced === true && Boolean(req.auth?.businessId);
@@ -300,6 +301,7 @@ async function createSupplier(req, res, next) {
       }
     }
 
+    publishAlertsChanged(req, "supplier-created");
     return res.status(201).json({ message: "Supplier created", supplier });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -352,6 +354,7 @@ async function updateSupplier(req, res, next) {
       runValidators: true,
     });
 
+    publishAlertsChanged(req, "supplier-updated");
     return res.status(200).json({ message: "Supplier updated", supplier });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -371,6 +374,7 @@ async function recordSupplierOpeningBalancePayment(req, res, next) {
       req,
       id,
     });
+    publishAlertsChanged(req, "supplier-opening-payment");
     return res.status(200).json({
       message: "Opening balance payment recorded",
       supplier,
@@ -394,6 +398,7 @@ async function reverseSupplierOpeningBalancePayment(req, res, next) {
       id,
       paymentId: req.params.paymentId,
     });
+    publishAlertsChanged(req, "supplier-opening-payment-reversed");
     return res.status(200).json({
       message: "Opening balance payment reversed",
       supplier,
@@ -436,6 +441,7 @@ async function deleteSupplier(req, res, next) {
       return res.status(404).json({ message: "Supplier not found" });
     }
 
+    publishAlertsChanged(req, "supplier-deleted");
     return res.status(200).json({ message: "Supplier deleted" });
   } catch (error) {
     return next(error);

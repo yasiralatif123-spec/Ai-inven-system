@@ -20,6 +20,7 @@ const {
 const { tenantFilter } = require("../utils/tenant");
 const { isAllowedSaleTransition } = require("../utils/lifecycle");
 const { resolveActorName, DEFAULT_ACTOR_NAME } = require("../utils/actor");
+const { publishAlertsChanged } = require("../services/alert-events.service");
 const {
   normalizeUnit,
   toBasePieces,
@@ -730,6 +731,7 @@ async function createSaleOrder(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "sale-created");
     return res.status(201).json({ message: "Sale order created", order });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -811,6 +813,7 @@ async function updateSaleOrder(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "sale-updated");
     return res.status(200).json({ message: "Sale order updated", order: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -940,6 +943,7 @@ async function updateSaleOrderStatus(req, res, next) {
         }
       });
 
+      publishAlertsChanged(req, "sale-cancelled");
       return res.status(200).json({ message: "Sale order cancelled", order: updated });
     }
 
@@ -989,6 +993,7 @@ async function updateSaleOrderStatus(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "sale-status-updated");
     return res.status(200).json({ message: "Sale order status updated", order: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1151,6 +1156,7 @@ async function recordSaleOrderPayment(req, res, next) {
       throw new ConflictError("This sale order is busy with another payment. Please retry.");
     });
 
+    publishAlertsChanged(req, "sale-payment-recorded");
     return res.status(200).json({ message: "Payment recorded", order: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1221,6 +1227,7 @@ async function deleteSaleOrder(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "sale-deleted");
     return res.status(200).json({ message: "Sale order deleted" });
   } catch (error) {
     return handleControllerError(error, res, next);
