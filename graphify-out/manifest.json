@@ -13,10 +13,10 @@
     "semantic_hash": "893c17a8d7cb0d07a081af25a043e965"
   },
   "backend/package.json": {
-    "mtime": 1795341979.904173,
-    "seen": 1795801493.2300231,
-    "ast_hash": "fe28a9ce0624dba58e6be30665b30bf6",
-    "semantic_hash": "fe28a9ce0624dba58e6be30665b30bf6"
+    "mtime": 1796090804.408882,
+    "seen": 1796091609.570993,
+    "ast_hash": "5f6ca9772a943b3d77c116fadf984e26",
+    "semantic_hash": ""
   },
   "backend/scripts/create-owner.js": {
     "mtime": 1795329433.6064808,
@@ -37,8 +37,8 @@
     "semantic_hash": ""
   },
   "backend/src/app.js": {
-    "mtime": 1795895502.714815,
-    "seen": 1795896186.8885834,
+    "mtime": 1796089911.6918776,
+    "seen": 1796090251.7505865,
     "ast_hash": "e52145d2c903b63a9f772eea69507e9c",
     "semantic_hash": ""
   },
@@ -157,10 +157,10 @@
     "semantic_hash": "b78786971d760dac171a47ca69889d94"
   },
   "backend/src/middlewares/rate-limit.middleware.js": {
-    "mtime": 1795329276.4805884,
-    "seen": 1795801493.2341466,
+    "mtime": 1796089917.00066,
+    "seen": 1796090251.7505865,
     "ast_hash": "cbf3d2edf8837f111c83805f39ff2a6b",
-    "semantic_hash": "cbf3d2edf8837f111c83805f39ff2a6b"
+    "semantic_hash": ""
   },
   "backend/src/middlewares/upload.middleware.js": {
     "mtime": 1794861641.134835,
@@ -565,9 +565,9 @@
     "semantic_hash": "9699e088e58b1ece53b182dbfaf6dab8"
   },
   "frontend/app/components/AppShell.tsx": {
-    "mtime": 1795939696.1456118,
-    "seen": 1795939943.7390602,
-    "ast_hash": "7daf4ebacfb72f3e98eb5940abe50fca",
+    "mtime": 1796089902.0831964,
+    "seen": 1796090251.7505865,
+    "ast_hash": "21c3396dedf52f44ae81006ecedd8c8d",
     "semantic_hash": ""
   },
   "frontend/app/customers/[id]/page.tsx": {
@@ -1759,12 +1759,6 @@
     "ast_hash": "c41838a4203b77937ff430891e4ff6a5",
     "semantic_hash": ""
   },
-  "frontend/logo/stockflow-logo-transparent.webp": {
-    "mtime": 1795606045.0624452,
-    "seen": 1795804585.6668963,
-    "ast_hash": "3b7af0b0ecf6ce799ee4765e740bb6e0",
-    "semantic_hash": ""
-  },
   "frontend/public/file.svg": {
     "mtime": 1794460768.0298548,
     "seen": 1795851566.1316197,
@@ -2011,10 +2005,28 @@
     "ast_hash": "44da2e030ce7b1e5810b8d72c0b4b50a",
     "semantic_hash": ""
   },
+  "frontend/features/ai-assistant/components/AiAssistantDrawer.tsx": {
+    "mtime": 1796089886.8009574,
+    "seen": 1796090251.7515852,
+    "ast_hash": "dfa15044635b96a54f11433046177378",
+    "semantic_hash": ""
+  },
+  "frontend/features/ai-assistant/index.ts": {
+    "mtime": 1796089891.5262165,
+    "seen": 1796090251.7515852,
+    "ast_hash": "be27755bea06ced780136b7c79514487",
+    "semantic_hash": ""
+  },
+  "backend/src/services/gemini.service.js": {
+    "mtime": 1796091527.6111572,
+    "seen": 1796091609.570993,
+    "ast_hash": "443b1b7025da133114bdebbed45edde1",
+    "semantic_hash": ""
+  },
   "backend/package-lock.json": {
-    "mtime": 1795329011.2124016,
-    "seen": 1795854928.6410382,
-    "ast_hash": "48662a839cd2ecbb8eac7b3c63d6e6df",
+    "mtime": 1796090804.578207,
+    "seen": 1796091609.5719662,
+    "ast_hash": "a37045887d933a38f455864afa6be769",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

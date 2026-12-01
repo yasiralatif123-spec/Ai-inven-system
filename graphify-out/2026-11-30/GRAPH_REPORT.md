@@ -1,17 +1,17 @@
 # Graph Report - inv_system  (2026-11-30)
 
 ## Corpus Check
-- 312 files · ~196,279 words
+- 312 files · ~196,343 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 3, .example 1, .ico 1)
 
 ## Summary
-- 2529 nodes · 6835 edges · 130 communities (100 shown, 30 thin omitted)
+- 2529 nodes · 6836 edges · 130 communities (100 shown, 30 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 272 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `95dc89c5`
+- Built from commit: `cc4817da`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -150,8 +150,8 @@
 1. `react` - 78 edges
 2. `apiFetch()` - 68 edges
 3. `mongoose` - 38 edges
-4. `CreatePurchaseView()` - 37 edges
-5. `SalesOrdersView()` - 37 edges
+4. `SalesOrdersView()` - 37 edges
+5. `CreatePurchaseView()` - 37 edges
 6. `next` - 37 edges
 7. `publishAlertsChanged()` - 36 edges
 8. `AppShell()` - 35 edges
@@ -596,7 +596,7 @@ Nodes (12): CreatePurchaseHeader(), PurchasePreviewDialogProps, PAYMENT_METHODS,
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `react` to `auth.service.ts`, `CustomerProfile.tsx`, `purchases/utils.ts`, `SuppliersView`, `units.ts`, `Sales Orders View`, `CreatePurchaseView.tsx`, `OrdersTable.tsx`, `PurchasesView.tsx`, `Package Group`, `SalesOrdersView.tsx`, `brands/index.ts`, `suppliers/utils.ts`, `EditSupplierDialog.tsx`, `inventory/page.tsx`, `CustomersView.tsx`, `Dashboard Utilities`, `EditCustomerDialog.tsx`, `Brands View`, `customers/types.ts`, `Brands Utilities`, `alerts/index.ts`, `CustomerAutocompleteProps`, `BrandDetailDialog.tsx`, `customer.service.ts`, `BrandAutocomplete.tsx`, `customers/utils.ts`, `CustomerProfile.tsx`, `products/page.tsx`, `Receive Purchase Dialog`, `OrderFormDialog.tsx`, `react`, `BrandStatusDialog.tsx`, `SupplierPurchaseLedger.tsx`, `AppShell`, `SupplierDetailPage.tsx`, `CustomerProfile`, `formatDate`, `suppliers/types.ts`, `RecordPaymentDialog.tsx`?**
-  _High betweenness centrality (0.134) - this node is a cross-community bridge._
+  _High betweenness centrality (0.128) - this node is a cross-community bridge._
 - **What connects `Customer DTO`, `Customer Ledger Code`, `Customer Phone Normalization` to the rest of the system?**
   _79 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `auth.service.ts` be split into smaller, more focused modules?**

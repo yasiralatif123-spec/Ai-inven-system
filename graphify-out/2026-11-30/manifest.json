@@ -1021,10 +1021,10 @@
     "semantic_hash": "7de7c26246f175a1287b8f566b311b15"
   },
   "frontend/features/customers/components/CustomerProfile.tsx": {
-    "mtime": 1795685614.7719114,
-    "seen": 1795801493.278785,
-    "ast_hash": "e049705de9057d43fc1ee4c1a55e45de",
-    "semantic_hash": "e049705de9057d43fc1ee4c1a55e45de"
+    "mtime": 1796034497.6076639,
+    "seen": 1796034559.0949016,
+    "ast_hash": "827db51fae6f91478ed0114d3fc4d754",
+    "semantic_hash": ""
   },
   "frontend/features/customers/components/CustomerProfileSummary.tsx": {
     "mtime": 1795887311.264838,
