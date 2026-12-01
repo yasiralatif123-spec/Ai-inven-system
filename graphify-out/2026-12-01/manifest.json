@@ -13,10 +13,10 @@
     "semantic_hash": "893c17a8d7cb0d07a081af25a043e965"
   },
   "backend/package.json": {
-    "mtime": 1795341979.904173,
-    "seen": 1795801493.2300231,
-    "ast_hash": "fe28a9ce0624dba58e6be30665b30bf6",
-    "semantic_hash": "fe28a9ce0624dba58e6be30665b30bf6"
+    "mtime": 1796090804.408882,
+    "seen": 1796091609.570993,
+    "ast_hash": "5f6ca9772a943b3d77c116fadf984e26",
+    "semantic_hash": ""
   },
   "backend/scripts/create-owner.js": {
     "mtime": 1795329433.6064808,
@@ -37,9 +37,9 @@
     "semantic_hash": ""
   },
   "backend/src/app.js": {
-    "mtime": 1796089911.6918776,
-    "seen": 1796090251.7505865,
-    "ast_hash": "e52145d2c903b63a9f772eea69507e9c",
+    "mtime": 1796136359.3857641,
+    "seen": 1796136535.662463,
+    "ast_hash": "d0cc5c5c55e7b138642c268452234ab3",
     "semantic_hash": ""
   },
   "backend/src/config/cloudinary.js": {
@@ -2006,21 +2006,99 @@
     "semantic_hash": ""
   },
   "frontend/features/ai-assistant/components/AiAssistantDrawer.tsx": {
-    "mtime": 1796089886.8009574,
-    "seen": 1796090251.7515852,
-    "ast_hash": "dfa15044635b96a54f11433046177378",
+    "mtime": 1796136428.620649,
+    "seen": 1796136535.6634562,
+    "ast_hash": "42c065388515837f6a48a0c30e4d9927",
     "semantic_hash": ""
   },
   "frontend/features/ai-assistant/index.ts": {
-    "mtime": 1796089891.5262165,
-    "seen": 1796090251.7515852,
-    "ast_hash": "be27755bea06ced780136b7c79514487",
+    "mtime": 1796136437.2751536,
+    "seen": 1796136535.6634562,
+    "ast_hash": "462b45bd3b85c586af237ceb8710fecc",
+    "semantic_hash": ""
+  },
+  "backend/src/services/gemini.service.js": {
+    "mtime": 1796091527.6111572,
+    "seen": 1796091609.570993,
+    "ast_hash": "443b1b7025da133114bdebbed45edde1",
+    "semantic_hash": ""
+  },
+  "backend/src/controllers/ai-tools.controller.js": {
+    "mtime": 1796135385.695648,
+    "seen": 1796136115.753425,
+    "ast_hash": "9a73955e255a1fffb544e0638727e516",
+    "semantic_hash": ""
+  },
+  "backend/src/routes/ai-tools.routes.js": {
+    "mtime": 1796135397.7667644,
+    "seen": 1796136115.7544248,
+    "ast_hash": "dc9c50119b9f3aad1b6d38e61ed33a6a",
+    "semantic_hash": ""
+  },
+  "backend/src/services/ai-tools.service.js": {
+    "mtime": 1796135385.6895504,
+    "seen": 1796136115.7544248,
+    "ast_hash": "aca7a7d3abfb190413ffafcc63b4ce42",
+    "semantic_hash": ""
+  },
+  "backend/src/services/sales-summary.service.js": {
+    "mtime": 1796135364.5834327,
+    "seen": 1796136115.7544248,
+    "ast_hash": "076dc91752dd1c0a3ae2c6bc2e4453e1",
+    "semantic_hash": ""
+  },
+  "backend/src/validators/ai-tool.validator.js": {
+    "mtime": 1796135364.5834327,
+    "seen": 1796136115.7544248,
+    "ast_hash": "82f19f272e3007515c3635674c7f7b57",
+    "semantic_hash": ""
+  },
+  "backend/test/sales-summary-tool.test.js": {
+    "mtime": 1796135875.6641943,
+    "seen": 1796136115.7554286,
+    "ast_hash": "8c3a39bdb2c83b9cbcbc306cfb4a841c",
+    "semantic_hash": ""
+  },
+  "backend/src/controllers/ai-assistant.controller.js": {
+    "mtime": 1796136352.5794702,
+    "seen": 1796136535.662463,
+    "ast_hash": "040c2b32d12c89d8c5df6d07f3e893a9",
+    "semantic_hash": ""
+  },
+  "backend/src/routes/ai-assistant.routes.js": {
+    "mtime": 1796136352.5794702,
+    "seen": 1796136535.662463,
+    "ast_hash": "35a0dca16f1a7d3abe2d779a280bd1d6",
+    "semantic_hash": ""
+  },
+  "backend/src/services/ai-assistant.service.js": {
+    "mtime": 1796136340.2131226,
+    "seen": 1796136535.6634562,
+    "ast_hash": "462a60087f857a2a33ad1cda03005fbb",
+    "semantic_hash": ""
+  },
+  "frontend/features/ai-assistant/hooks/useAiAssistantChat.ts": {
+    "mtime": 1796136401.2667942,
+    "seen": 1796136535.6634562,
+    "ast_hash": "08b2aaf40d3017c890c7caedbeec4ea9",
+    "semantic_hash": ""
+  },
+  "frontend/features/ai-assistant/services/ai-assistant.service.ts": {
+    "mtime": 1796136389.8671162,
+    "seen": 1796136535.6634562,
+    "ast_hash": "deebd5c05734cbacfdf3232365fd38e1",
+    "semantic_hash": ""
+  },
+  "frontend/features/ai-assistant/types.ts": {
+    "mtime": 1796136389.8671162,
+    "seen": 1796136535.6634562,
+    "ast_hash": "679b57962ecec7145738ae4c83289de6",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
-    "mtime": 1795329011.2124016,
-    "seen": 1795854928.6410382,
-    "ast_hash": "48662a839cd2ecbb8eac7b3c63d6e6df",
+    "mtime": 1796090804.578207,
+    "seen": 1796091609.5719662,
+    "ast_hash": "a37045887d933a38f455864afa6be769",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

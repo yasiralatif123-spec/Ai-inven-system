@@ -7,39 +7,18 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { useAiAssistantChat } from "../hooks/useAiAssistantChat";
 
 type AiAssistantDrawerProps = {
   open: boolean;
   onClose: () => void;
 };
 
-type PreviewMessage = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-};
-
-const PREVIEW_MESSAGES: PreviewMessage[] = [
-  {
-    id: "preview-welcome",
-    role: "assistant",
-    content: "Hi! This is a UI preview of the AI Assistant panel.",
-  },
-  {
-    id: "preview-question",
-    role: "user",
-    content: "Show me low-stock alerts",
-  },
-  {
-    id: "preview-reply",
-    role: "assistant",
-    content: "Responses are disabled. This area is reserved for future assistant replies.",
-  },
-];
-
 export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const { messages, sending, error, sendMessage, clearError } = useAiAssistantChat();
 
   useEffect(() => {
     if (!open) return;
@@ -54,13 +33,25 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!open) return;
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, open, sending]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const content = draft.trim();
+    if (!content || sending) return;
+    setDraft("");
+    await sendMessage(content);
   }
 
   function handleInputKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.shiftKey) return;
     event.preventDefault();
+    if (sending) return;
+    const form = event.currentTarget.form;
+    if (form) form.requestSubmit();
   }
 
   return (
@@ -90,7 +81,9 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
             >
               AI Assistant
             </h2>
-            <p className="truncate font-body-default text-body-default text-secondary">UI preview</p>
+            <p className="truncate font-body-default text-body-default text-secondary">
+              Connected to Gemini
+            </p>
           </div>
           <button
             type="button"
@@ -106,7 +99,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-color:var(--color-outline-variant)_transparent] [scrollbar-width:thin]">
           <div className="flex flex-col gap-3">
-            {PREVIEW_MESSAGES.map((message) => {
+            {messages.map((message) => {
               const isUser = message.role === "user";
               return (
                 <div key={message.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
@@ -122,6 +115,14 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 </div>
               );
             })}
+            {sending ? (
+              <div className="flex justify-start">
+                <div className="max-w-[88%] rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 font-body-default text-body-default text-secondary">
+                  Thinking...
+                </div>
+              </div>
+            ) : null}
+            <div ref={messagesEndRef} />
           </div>
         </div>
 
@@ -129,32 +130,44 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
           onSubmit={handleSubmit}
           className="border-t border-border bg-surface-container-low px-4 py-3"
         >
+          {error ? (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-error/30 bg-error-container/30 px-2.5 py-2 text-[12px] text-error">
+              <span className="truncate">{error}</span>
+              <button
+                type="button"
+                onClick={clearError}
+                className="shrink-0 rounded px-1 py-0.5 hover:bg-error/10"
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
           <div className="flex items-end gap-2">
             <textarea
               ref={inputRef}
               value={draft}
-              disabled={!open}
+              disabled={!open || sending}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleInputKeyDown}
-              maxLength={1200}
+              maxLength={4000}
               rows={2}
-              placeholder="Type a message (UI preview)"
+              placeholder="Ask about sales, orders, payments..."
               aria-label="Message the AI assistant"
-              className="max-h-32 min-h-11 flex-1 resize-y rounded-lg border border-input-border bg-input px-3 py-2.5 font-body-default text-body-default text-on-surface transition placeholder:text-secondary/90 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+              className="max-h-32 min-h-11 flex-1 resize-y rounded-lg border border-input-border bg-input px-3 py-2.5 font-body-default text-body-default text-on-surface transition placeholder:text-secondary/90 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
             />
             <button
               type="submit"
-              disabled
-              title="Chat is disabled in this UI preview"
+              disabled={!open || sending || !draft.trim()}
+              title={sending ? "Waiting for response" : "Send message"}
               aria-label="Send message"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
-              <span className="material-symbols-outlined text-[19px]">send</span>
+              <span className="material-symbols-outlined text-[19px]">{sending ? "hourglass_top" : "send"}</span>
             </button>
           </div>
 
           <p className="mt-2 truncate font-body-default text-body-default text-secondary">
-            UI preview only — no chat service is connected.
+            AI can make mistakes. Sales totals are gross non-cancelled order values.
           </p>
         </form>
       </aside>

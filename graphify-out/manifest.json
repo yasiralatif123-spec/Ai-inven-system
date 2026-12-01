@@ -13,9 +13,9 @@
     "semantic_hash": "893c17a8d7cb0d07a081af25a043e965"
   },
   "backend/package.json": {
-    "mtime": 1796090804.408882,
-    "seen": 1796091609.570993,
-    "ast_hash": "5f6ca9772a943b3d77c116fadf984e26",
+    "mtime": 1796141707.9741673,
+    "seen": 1796141847.516299,
+    "ast_hash": "fe28a9ce0624dba58e6be30665b30bf6",
     "semantic_hash": ""
   },
   "backend/scripts/create-owner.js": {
@@ -37,9 +37,9 @@
     "semantic_hash": ""
   },
   "backend/src/app.js": {
-    "mtime": 1796089911.6918776,
-    "seen": 1796090251.7505865,
-    "ast_hash": "e52145d2c903b63a9f772eea69507e9c",
+    "mtime": 1796141673.577943,
+    "seen": 1796141847.516299,
+    "ast_hash": "d3c24d98bd2c71de6a27a9561b778de9",
     "semantic_hash": ""
   },
   "backend/src/config/cloudinary.js": {
@@ -2006,27 +2006,51 @@
     "semantic_hash": ""
   },
   "frontend/features/ai-assistant/components/AiAssistantDrawer.tsx": {
-    "mtime": 1796089886.8009574,
-    "seen": 1796090251.7515852,
-    "ast_hash": "dfa15044635b96a54f11433046177378",
+    "mtime": 1796136428.620649,
+    "seen": 1796136535.6634562,
+    "ast_hash": "42c065388515837f6a48a0c30e4d9927",
     "semantic_hash": ""
   },
   "frontend/features/ai-assistant/index.ts": {
-    "mtime": 1796089891.5262165,
-    "seen": 1796090251.7515852,
-    "ast_hash": "be27755bea06ced780136b7c79514487",
+    "mtime": 1796136437.2751536,
+    "seen": 1796136535.6634562,
+    "ast_hash": "462b45bd3b85c586af237ceb8710fecc",
     "semantic_hash": ""
   },
-  "backend/src/services/gemini.service.js": {
-    "mtime": 1796091527.6111572,
-    "seen": 1796091609.570993,
-    "ast_hash": "443b1b7025da133114bdebbed45edde1",
+  "backend/src/controllers/ai-assistant.controller.js": {
+    "mtime": 1796141685.5566924,
+    "seen": 1796141847.516299,
+    "ast_hash": "c57d485b8ed18860d7b195a89984c813",
+    "semantic_hash": ""
+  },
+  "backend/src/routes/ai-assistant.routes.js": {
+    "mtime": 1796136352.5794702,
+    "seen": 1796136535.662463,
+    "ast_hash": "35a0dca16f1a7d3abe2d779a280bd1d6",
+    "semantic_hash": ""
+  },
+  "frontend/features/ai-assistant/hooks/useAiAssistantChat.ts": {
+    "mtime": 1796136401.2667942,
+    "seen": 1796136535.6634562,
+    "ast_hash": "08b2aaf40d3017c890c7caedbeec4ea9",
+    "semantic_hash": ""
+  },
+  "frontend/features/ai-assistant/services/ai-assistant.service.ts": {
+    "mtime": 1796136389.8671162,
+    "seen": 1796136535.6634562,
+    "ast_hash": "deebd5c05734cbacfdf3232365fd38e1",
+    "semantic_hash": ""
+  },
+  "frontend/features/ai-assistant/types.ts": {
+    "mtime": 1796136389.8671162,
+    "seen": 1796136535.6634562,
+    "ast_hash": "679b57962ecec7145738ae4c83289de6",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
-    "mtime": 1796090804.578207,
-    "seen": 1796091609.5719662,
-    "ast_hash": "a37045887d933a38f455864afa6be769",
+    "mtime": 1796141708.2592974,
+    "seen": 1796141847.516299,
+    "ast_hash": "48662a839cd2ecbb8eac7b3c63d6e6df",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
