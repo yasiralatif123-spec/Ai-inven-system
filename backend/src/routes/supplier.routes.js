@@ -1,5 +1,6 @@
 const express = require("express");
 const { enforceTenantAuth } = require("../middlewares/enforcement.middleware");
+const { enforceTenantAuthOrN8n } = require("../middlewares/n8n-auth.middleware");
 const {
   getNextSupplierCode,
   getSuppliers,
@@ -14,16 +15,14 @@ const {
 
 const router = express.Router();
 
-router.use(enforceTenantAuth);
-
-router.get("/next-code", getNextSupplierCode);
-router.get("/", getSuppliers);
-router.get("/code/:supplierCode", getSupplierByCode);
-router.get("/:id", getSupplierById);
-router.post("/", createSupplier);
-router.put("/:id", updateSupplier);
-router.post("/:id/opening-balance-payments", recordSupplierOpeningBalancePayment);
-router.post("/:id/opening-balance-payments/:paymentId/reversal", reverseSupplierOpeningBalancePayment);
-router.delete("/:id", deleteSupplier);
+router.get("/next-code", enforceTenantAuth, getNextSupplierCode);
+router.get("/", enforceTenantAuthOrN8n, getSuppliers);
+router.get("/code/:supplierCode", enforceTenantAuth, getSupplierByCode);
+router.get("/:id", enforceTenantAuth, getSupplierById);
+router.post("/", enforceTenantAuth, createSupplier);
+router.put("/:id", enforceTenantAuth, updateSupplier);
+router.post("/:id/opening-balance-payments", enforceTenantAuth, recordSupplierOpeningBalancePayment);
+router.post("/:id/opening-balance-payments/:paymentId/reversal", enforceTenantAuth, reverseSupplierOpeningBalancePayment);
+router.delete("/:id", enforceTenantAuth, deleteSupplier);
 
 module.exports = router;
