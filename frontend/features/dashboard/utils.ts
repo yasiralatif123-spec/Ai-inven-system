@@ -67,6 +67,7 @@ function localDateKey(value: Date): string {
 
 function parseOrders(orders: SalesOrder[]) {
   return orders
+    .filter((order) => order.status !== "Cancelled")
     .map((order) => ({ at: new Date(order.createdAt), amount: safeAmount(order.amount) }))
     .filter((point) => !Number.isNaN(point.at.getTime()));
 }
@@ -233,6 +234,27 @@ export function getDashboardKpis(
   };
 }
 
+export function getOrderTotals(
+  orders: SalesOrder[],
+  now: Date
+): { today: number; all: number; outstanding: number; outstandingCount: number } {
+  const today = now.toDateString();
+  const activeOrders = orders.filter((order) => order.status !== "Cancelled");
+  const outstandingOrders = activeOrders.filter(
+    (order) => safeAmount(order.financials.outstanding) > 0
+  );
+
+  return {
+    today: orders.filter((order) => new Date(order.createdAt).toDateString() === today).length,
+    all: orders.length,
+    outstanding: outstandingOrders.reduce(
+      (sum, order) => sum + safeAmount(order.financials.outstanding),
+      0
+    ),
+    outstandingCount: outstandingOrders.length,
+  };
+}
+
 export function getRecentOrders(orders: SalesOrder[], limit = 5): RecentOrder[] {
   return [...orders]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
@@ -246,9 +268,11 @@ export function getRecentOrders(orders: SalesOrder[], limit = 5): RecentOrder[] 
       paymentStatus: order.paymentStatus,
       paymentLabel: order.paymentLabel,
       terms:
-        safeAmount(order.financials.outstanding) > 0
-          ? `${formatRs(safeAmount(order.financials.outstanding))} bal.`
-          : order.paymentMethod || order.paymentLabel,
+        order.status === "Cancelled"
+          ? "Cancelled"
+          : safeAmount(order.financials.outstanding) > 0
+            ? `${formatRs(safeAmount(order.financials.outstanding))} bal.`
+            : order.paymentMethod || order.paymentLabel,
     }));
 }
 

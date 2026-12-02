@@ -6,6 +6,7 @@ import {
   getActivityItems,
   getDashboardKpis,
   getLowStockRows,
+  getOrderTotals,
   getRecentOrders,
   getSalesBuckets,
   summarizeBuckets,
@@ -37,26 +38,12 @@ export async function fetchDashboardSnapshot(now = new Date()): Promise<Dashboar
     {} as DashboardSnapshot["chartSummaries"]
   );
 
-  const today = now.toDateString();
-  const todayOrders = orders.filter((order) => new Date(order.createdAt).toDateString() === today);
-  const outstandingOrders = orders.filter(
-    (order) => Number(order.financials.outstanding) > 0
-  );
-
   return {
     kpis: getDashboardKpis(products, orders, now),
     charts,
     chartSummaries,
     recentOrders: getRecentOrders(orders),
-    orderTotals: {
-      today: todayOrders.length,
-      all: orders.length,
-      outstanding: outstandingOrders.reduce(
-        (sum, order) => sum + Number(order.financials.outstanding || 0),
-        0
-      ),
-      outstandingCount: outstandingOrders.length,
-    },
+    orderTotals: getOrderTotals(orders, now),
     lowStock: getLowStockRows(products),
     activity: getActivityItems(products, movements, orders, suppliers, now),
     sources: {
