@@ -17,7 +17,9 @@ const {
   roundMoney: roundPaymentMoney,
 } = require("../utils/payment-accounting");
 const { tenantFilter } = require("../utils/tenant");
+const { receivedBaseQuantityOf } = require("../utils/purchase-receiving");
 const { isAllowedPurchaseTransition } = require("../utils/lifecycle");
+const { publishAlertsChanged } = require("../services/alert-events.service");
 const { resolveActorName, DEFAULT_ACTOR_NAME } = require("../utils/actor");
 const {
   normalizeUnit,
@@ -26,6 +28,7 @@ const {
   parseWholeQuantity,
   isSupportedUnit,
   priceForUnit,
+  parseCanonicalPrice,
   parseMoneyInput,
   parseStoredMoney,
 } = require("../utils/units");
@@ -96,8 +99,6 @@ function cleanString(value) {
   return value === undefined || value === null ? "" : String(value).trim();
 }
 
-
-
 function toNumber(value, fallback = 0) {
   if (value === undefined || value === null || value === "") return fallback;
   const numeric = Number(String(value).replace(/,/g, ""));
@@ -107,15 +108,6 @@ function toNumber(value, fallback = 0) {
 function toWholeNumber(value) {
   const parsed = parseWholeQuantity(value, { allowZero: true });
   return parsed === null ? null : parsed;
-}
-
-function receivedBaseQuantityOf(item) {
-  const storedBase = parseWholeQuantity(item?.receivedBaseQuantity, { allowZero: true });
-  if (storedBase !== null) return storedBase;
-
-  const received = parseWholeQuantity(item?.receivedQuantity, { allowZero: true });
-  if (received === null || received === 0) return 0;
-  return toBasePiecesStrict(received, normalizeUnit(item?.unit) || "Piece") ?? received;
 }
 
 async function findProductForPurchaseItem(item, req = null) {
@@ -136,7 +128,7 @@ async function findProductForPurchaseItem(item, req = null) {
 }
 
 function basePurchasePrice(product) {
-  return Math.max(toNumber(product?.purchasePrice), 0);
+  return parseCanonicalPrice(product?.purchasePrice) ?? 0;
 }
 
 
@@ -151,6 +143,14 @@ function clamp(value, min, max) {
 
 function requireMoney(value, label) {
   const amount = parseMoneyInput(value);
+  if (amount === null) {
+    throw new ValidationError(`${label} must be a finite, non-negative number`);
+  }
+  return amount;
+}
+
+function requireCanonicalPrice(value, label) {
+  const amount = parseCanonicalPrice(value);
   if (amount === null) {
     throw new ValidationError(`${label} must be a finite, non-negative number`);
   }
@@ -310,7 +310,7 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
       matchedExistingIndexes.add(existingItems.indexOf(existingItem));
     }
     const catalogBasePrice = product
-      ? requireMoney(product.purchasePrice, `Catalog price for ${product.title}`)
+      ? requireCanonicalPrice(product.purchasePrice, `Catalog price for ${product.title}`)
       : null;
     const catalogUnitPrice = catalogBasePrice === null
       ? null
@@ -322,7 +322,7 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
         sameCatalogSnapshot(existingItem, product, productId, sku) &&
         normalizeUnit(existingItem.unit) === unit
     );
-    const savedBasePrice = keepSnapshot ? parseStoredMoney(existingItem.basePrice) : null;
+    const savedBasePrice = keepSnapshot ? parseCanonicalPrice(existingItem.basePrice) : null;
     const savedUnitPrice = keepSnapshot ? parseStoredMoney(existingItem.unitPrice) : null;
     const basePrice = product
       ? savedBasePrice !== null
@@ -443,17 +443,12 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
     }
     const receivedBaseQuantity = status === "Received" ? baseQuantity : previousReceivedBase;
 
-    const itemSubtotal = round(quantity * unitPrice);
+    // Catalog lines are priced from the canonical per-Piece value so 1 Carton
+    // and 24 Pieces always produce the same total. Manual lines keep the
+    // submitted unit price.
+    const itemSubtotal = round(product ? basePrice * baseQuantity : quantity * unitPrice);
     const discount = clamp(requireMoney(rawItem?.discount, `Item ${index + 1} discount`), 0, itemSubtotal);
-    const taxRate = clamp(
-      rawItem?.taxRate === undefined || rawItem?.taxRate === null || rawItem?.taxRate === ""
-        ? 18
-        : requireMoney(rawItem.taxRate, `Item ${index + 1} tax rate`),
-      0,
-      100
-    );
-    const taxAmount = round(((itemSubtotal - discount) * taxRate) / 100);
-    const lineTotal = round(itemSubtotal - discount + taxAmount);
+    const lineTotal = round(itemSubtotal - discount);
 
     items.push({
       productId: product?._id ? String(product._id) : productId,
@@ -470,8 +465,6 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
       basePrice,
       unitPrice,
       discount,
-      taxRate,
-      taxAmount,
       lineTotal,
     });
   }
@@ -491,11 +484,12 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
     );
   }
 
-  const subtotal = round(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0));
+  const subtotal = round(
+    items.reduce((sum, item) => sum + item.lineTotal + item.discount, 0)
+  );
   const discount = round(items.reduce((sum, item) => sum + item.discount, 0));
-  const tax = round(items.reduce((sum, item) => sum + item.taxAmount, 0));
   const freight = requireMoney(body.freight, "Freight");
-  const total = round(subtotal - discount + tax + freight);
+  const total = round(subtotal - discount + freight);
 
   if (total <= 0) {
     throw new ValidationError("Purchase total must be greater than zero");
@@ -595,7 +589,6 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
       financials: {
         subtotal,
         discount,
-        tax,
         freight,
         total,
       },
@@ -902,6 +895,7 @@ async function createPurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-created");
     return res.status(201).json({ message: "Purchase created", purchase });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1026,6 +1020,7 @@ async function updatePurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-updated");
     return res.status(200).json({ message: "Purchase updated", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1159,6 +1154,7 @@ async function updatePurchaseStatus(req, res, next) {
           throw error;
         }
       });
+      publishAlertsChanged(req, "purchase-status-updated");
       return res.status(200).json({ message: "Purchase status updated", purchase: updated });
     }
 
@@ -1226,6 +1222,7 @@ async function updatePurchaseStatus(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-status-updated");
     return res.status(200).json({ message: "Purchase status updated", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1470,6 +1467,7 @@ async function receivePurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-received");
     return res.status(200).json({ message: "Goods received successfully", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1601,6 +1599,7 @@ async function recordPurchasePayment(req, res, next) {
       throw new ConflictError("This purchase is busy with another payment. Please retry.");
     });
 
+    publishAlertsChanged(req, "purchase-payment-recorded");
     return res.status(200).json({ message: "Payment recorded", purchase: updated });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -1689,6 +1688,7 @@ async function deletePurchase(req, res, next) {
       }
     });
 
+    publishAlertsChanged(req, "purchase-deleted");
     return res.status(200).json({ message: "Purchase deleted" });
   } catch (error) {
     return handleControllerError(error, res, next);

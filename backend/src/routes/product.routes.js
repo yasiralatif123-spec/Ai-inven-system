@@ -1,6 +1,7 @@
 const express = require("express");
 const upload = require("../middlewares/upload.middleware");
 const { enforceTenantAuth } = require("../middlewares/enforcement.middleware");
+const { enforceTenantAuthOrN8n } = require("../middlewares/n8n-auth.middleware");
 const {
   createProduct,
   getProducts,
@@ -13,14 +14,12 @@ const { adjustStock } = require("../controllers/inventory.controller");
 
 const router = express.Router();
 
-router.use(enforceTenantAuth);
-
-router.get("/", getProducts);
-router.get("/sku/:sku", getProductBySku);
-router.get("/:id", getProductById);
-router.post("/", upload.single("image"), createProduct);
-router.post("/:id/adjust-stock", adjustStock);
-router.put("/:id", upload.single("image"), updateProduct);
-router.delete("/:id", deleteProduct);
+router.get("/", enforceTenantAuthOrN8n, getProducts);
+router.get("/sku/:sku", enforceTenantAuth, getProductBySku);
+router.get("/:id", enforceTenantAuth, getProductById);
+router.post("/", enforceTenantAuth, upload.single("image"), createProduct);
+router.post("/:id/adjust-stock", enforceTenantAuth, adjustStock);
+router.put("/:id", enforceTenantAuth, upload.single("image"), updateProduct);
+router.delete("/:id", enforceTenantAuth, deleteProduct);
 
 module.exports = router;

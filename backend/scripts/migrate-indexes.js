@@ -49,6 +49,72 @@ const TARGETS = [
   },
 ];
 
+// Phase 6B alert reads only. These are additive non-unique indexes: the
+// migration never drops, resets, or rewrites historical data.
+const ALERT_INDEXES = [
+  {
+    key: "products",
+    model: Product,
+    name: "alerts_businessId_1_openingStock_1",
+    spec: { businessId: 1, openingStock: 1 },
+  },
+  {
+    key: "products",
+    model: Product,
+    name: "alerts_businessId_1_reorderThreshold_1",
+    spec: { businessId: 1, reorderThreshold: 1 },
+  },
+  {
+    key: "products",
+    model: Product,
+    name: "alerts_businessId_1_expiryDate_1",
+    spec: { businessId: 1, expiryDate: 1 },
+  },
+  {
+    key: "customers",
+    model: Customer,
+    name: "alerts_businessId_1_creditLimit_1_positive",
+    spec: { businessId: 1, creditLimit: 1 },
+    options: { partialFilterExpression: { creditLimit: { $gt: 0 } } },
+  },
+  {
+    key: "saleorders",
+    model: SaleOrder,
+    name: "alerts_businessId_1_status_1",
+    spec: { businessId: 1, status: 1 },
+  },
+  {
+    key: "saleorders",
+    model: SaleOrder,
+    name: "alerts_businessId_1_customer.customerId_1_status_1",
+    spec: { businessId: 1, "customer.customerId": 1, status: 1 },
+  },
+  {
+    key: "purchases",
+    model: Purchase,
+    name: "alerts_businessId_1_status_1",
+    spec: { businessId: 1, status: 1 },
+  },
+  {
+    key: "purchases",
+    model: Purchase,
+    name: "alerts_businessId_1_supplier.id_1_status_1",
+    spec: { businessId: 1, "supplier.id": 1, status: 1 },
+  },
+  {
+    key: "purchases",
+    model: Purchase,
+    name: "alerts_businessId_1_expectedDelivery_1_status_1",
+    spec: { businessId: 1, expectedDelivery: 1, status: 1 },
+  },
+  {
+    key: "suppliers",
+    model: Supplier,
+    name: "alerts_businessId_1_outstanding_1",
+    spec: { businessId: 1, outstanding: 1 },
+  },
+];
+
 function parseArgs(argv) {
   const result = {};
   for (let index = 0; index < argv.length; index += 1) {
@@ -117,6 +183,24 @@ async function planForTarget(target) {
   return { key: target.key, indexes, oldIdx, newIdx, actions };
 }
 
+async function planAlertIndex(definition) {
+  const indexes = await getIndexes(definition.model);
+  const existing = indexes.find(
+    (idx) => idx?.name === definition.name || sameKey(idx?.key, definition.spec)
+  );
+  const actions = existing
+    ? []
+    : [
+        {
+          type: "create",
+          name: definition.name,
+          key: definition.spec,
+          unique: false,
+        },
+      ];
+  return { key: definition.key, definition, indexes, existing, actions };
+}
+
 async function runMigration(options = {}) {
   const dryRun = options.dryRun === true || options["dry-run"] === true;
   const confirm = options.confirm === true || options.confirm === "true";
@@ -145,16 +229,23 @@ async function runMigration(options = {}) {
     for (const target of TARGETS) {
       plans.push({ target, ...(await planForTarget(target)) });
     }
+    const alertPlans = [];
+    for (const definition of ALERT_INDEXES) {
+      alertPlans.push(await planAlertIndex(definition));
+    }
+    const allPlans = [...plans, ...alertPlans];
 
     console.log("\nBefore indexes:");
-    for (const plan of plans) {
+    for (const plan of allPlans) {
       console.log(`  [${plan.key}]`);
       for (const idx of plan.indexes) {
         console.log(`    - ${idx.name}: ${JSON.stringify(idx.key)}${idx.unique ? " unique" : ""}`);
       }
     }
 
-    const flatActions = plans.flatMap((p) => p.actions.map((a) => ({ collection: p.key, ...a })));
+    const flatActions = allPlans.flatMap((p) =>
+      p.actions.map((a) => ({ collection: p.key, ...a }))
+    );
     if (flatActions.length === 0) {
       console.log("\nNo index changes needed.");
     } else {
@@ -179,12 +270,26 @@ async function runMigration(options = {}) {
           }
         }
       }
+
+      for (const plan of alertPlans) {
+        for (const action of plan.actions) {
+          if (action.type !== "create") continue;
+          await plan.definition.model.collection.createIndex(action.key, {
+            ...plan.definition.options,
+            unique: false,
+            name: action.name,
+          });
+          results.push({ collection: plan.key, ...action, status: "created" });
+          console.log(`Created ${plan.key}.${action.name} (non-unique)`);
+        }
+      }
     }
 
     const after = [];
-    for (const target of TARGETS) {
-      const indexes = dryRun ? (plans.find((p) => p.key === target.key)?.indexes || []) : await getIndexes(target.model);
-      after.push({ key: target.key, indexes });
+    for (const plan of allPlans) {
+      const model = plan.target?.model || plan.definition?.model;
+      const indexes = dryRun ? plan.indexes : await getIndexes(model);
+      after.push({ key: plan.key, indexes });
     }
 
     console.log(`\n${dryRun ? "After (dry-run, unchanged):" : "After:"}`);
@@ -195,7 +300,7 @@ async function runMigration(options = {}) {
       }
     }
 
-    return { dryRun, dbName, plans, results, after };
+    return { dryRun, dbName, plans, alertPlans, results, after };
   } finally {
     if (shouldConnect) {
       await mongoose.disconnect();
@@ -230,5 +335,7 @@ module.exports = {
   findCompoundUniqueIndex,
   sameKey,
   planForTarget,
+  planAlertIndex,
   TARGETS,
+  ALERT_INDEXES,
 };

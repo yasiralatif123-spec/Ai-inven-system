@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "../components/AppShell";
 import { apiFetch } from "../lib/api";
 import type { Product } from "./types";
@@ -8,12 +9,19 @@ import { formatPricePerPiece, getMargin, getStatus, getStockMeta } from "./produ
 import { ProductDetailModal } from "./components/ProductDetailModal";
 import { EditProductModal } from "./components/EditProductModal";
 
-export default function ProductsPage() {
+function ProductsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const productParam = searchParams.get("product");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [productLinkNotice, setProductLinkNotice] = useState<string | null>(null);
+  const resolvedProductLinkRef = useRef<string | null>(null);
+  const requestedProductId =
+    productParam && productParam.length > 0 ? productParam : null;
 
   useEffect(() => {
     let active = true;
@@ -36,6 +44,57 @@ export default function ProductsPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!requestedProductId) {
+      resolvedProductLinkRef.current = null;
+      return;
+    }
+    if (loading || resolvedProductLinkRef.current === requestedProductId) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const fromList = products.find((product) => product._id === requestedProductId);
+      if (fromList) {
+        if (!cancelled) {
+          setSelectedProduct(fromList);
+          resolvedProductLinkRef.current = requestedProductId;
+        }
+        return;
+      }
+
+      try {
+        const res = await apiFetch(
+          `/api/products/${encodeURIComponent(requestedProductId)}`
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.message || "Failed to load the requested product");
+        const product = data?.product as Product | undefined;
+        if (!product?._id) throw new Error("Product not found");
+        if (!cancelled) {
+          setSelectedProduct(product);
+          resolvedProductLinkRef.current = requestedProductId;
+        }
+      } catch {
+        if (!cancelled) {
+          setProductLinkNotice("The requested product is unavailable.");
+          resolvedProductLinkRef.current = requestedProductId;
+        }
+      }
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [loading, products, requestedProductId]);
+
+  function clearProductParam() {
+    if (productParam) {
+      setProductLinkNotice(null);
+      router.replace("/products");
+    }
+  }
 
   const stats = useMemo(() => {
     const total = products.length;
@@ -103,6 +162,12 @@ export default function ProductsPage() {
         {error ? (
           <div className="mb-4 rounded-xl border border-error/30 bg-error-container/30 px-4 py-3 font-body-default text-body-default text-error shadow-panel">
             {error}. Make sure backend is running and `MONGODB_URI` in <code>backend/.env</code> is correct.
+          </div>
+        ) : null}
+
+        {productLinkNotice ? (
+          <div role="status" className="mb-4 rounded-xl border border-warning/30 bg-warning-container/40 px-4 py-3 font-body-default text-body-default text-on-surface shadow-panel">
+            {productLinkNotice}
           </div>
         ) : null}
 
@@ -207,14 +272,19 @@ export default function ProductsPage() {
       <ProductDetailModal
         key={selectedProduct?._id ?? "product-detail"}
         product={selectedProduct}
-        onClose={() => setSelectedProduct(null)}
+        onClose={() => {
+          setSelectedProduct(null);
+          clearProductParam();
+        }}
         onEdit={(product) => {
           setEditingProduct(product);
           setSelectedProduct(null);
+          clearProductParam();
         }}
         onDeleted={(id) => {
           setProducts((current) => current.filter((item) => item._id !== id));
           setSelectedProduct(null);
+          clearProductParam();
         }}
       />
 
@@ -231,5 +301,19 @@ export default function ProductsPage() {
         />
       ) : null}
     </AppShell>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[420px] items-center justify-center font-body-default text-body-default text-secondary">
+          Loading products…
+        </div>
+      }
+    >
+      <ProductsPageContent />
+    </Suspense>
   );
 }
