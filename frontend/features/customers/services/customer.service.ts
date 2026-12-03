@@ -40,7 +40,7 @@ function toCustomer(dto: CustomerDto): Customer {
     creditStatus: dto.creditStatus || "no-limit",
     nearCreditLimit: Boolean(dto.nearCreditLimit),
     creditLimitExceeded: Boolean(dto.creditLimitExceeded),
-    paymentTerms: dto.paymentTerms,
+    paymentTerms: (dto.paymentTerms ?? "") as Customer["paymentTerms"],
     openingBalance: Number(dto.openingBalance || 0),
     openingBalancePaid: Number(dto.openingBalancePaid || 0),
     remainingOpeningBalance: Number(dto.remainingOpeningBalance || 0),

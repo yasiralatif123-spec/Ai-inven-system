@@ -57,7 +57,16 @@ const ROUTES = {
 const CUSTOMER_TYPES = ["Wholesale", "Retailer", "Distributor", "Other"];
 const STATUSES = ["Active", "Inactive", "Blocked"];
 const PAYMENT_TERMS = ["cod", "7days", "15days", "30days", "45days"];
+const CUSTOM_PAYMENT_TERMS_PATTERN = /^custom_(\d+)$/;
 const GRACE_PERIODS = ["none", "3days", "5days", "7days"];
+
+function isValidCustomerPaymentTerms(value) {
+  if (PAYMENT_TERMS.includes(value)) return true;
+  const match = CUSTOM_PAYMENT_TERMS_PATTERN.exec(String(value || ""));
+  if (!match) return false;
+  const days = Number(match[1]);
+  return Number.isInteger(days) && days >= 1 && days <= 365;
+}
 
 class ValidationError extends Error {
   constructor(message) {
@@ -147,7 +156,8 @@ function buildCustomerChanges(body, req = null) {
 
   const paymentTerms = cleanString(body.paymentTerms);
   if (!paymentTerms) throw new ValidationError("Payment terms is required");
-  if (!PAYMENT_TERMS.includes(paymentTerms)) throw new ValidationError("Invalid payment terms");
+  if (!isValidCustomerPaymentTerms(paymentTerms))
+    throw new ValidationError("Invalid payment terms");
 
   const creditLimit = parseMoneyInput(body.creditLimit);
   if (creditLimit === null) {
@@ -319,13 +329,14 @@ async function updateCustomer(req, res, next) {
     }
 
     const body = req.body || {};
+    const hasPaymentTerms = Object.prototype.hasOwnProperty.call(body, "paymentTerms");
     const merged = {
       ...existing,
       ...body,
       ledgerCode: existing.ledgerCode,
       creditLimit:
         body.creditLimit === undefined ? existing.creditLimit : body.creditLimit,
-      paymentTerms: existing.paymentTerms,
+      paymentTerms: hasPaymentTerms ? body.paymentTerms : existing.paymentTerms,
       openingBalance: existing.openingBalance,
       gracePeriod: existing.gracePeriod,
       createdBy: existing.createdBy,

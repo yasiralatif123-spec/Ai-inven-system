@@ -38,7 +38,17 @@ const customerSchema = new mongoose.Schema(
     paymentTerms: {
       type: String,
       required: true,
-      enum: ["cod", "7days", "15days", "30days", "45days"],
+      trim: true,
+      validate: {
+        validator(value) {
+          if (["cod", "7days", "15days", "30days", "45days"].includes(value)) return true;
+          const match = /^custom_(\d+)$/.exec(String(value || ""));
+          if (!match) return false;
+          const days = Number(match[1]);
+          return Number.isInteger(days) && days >= 1 && days <= 365;
+        },
+        message: "Invalid payment terms",
+      },
     },
     openingBalance: { type: Number, default: 0, min: 0 },
     openingBalancePaid: { type: Number, default: 0, min: 0 },

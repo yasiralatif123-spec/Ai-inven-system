@@ -9,7 +9,7 @@ export type CustomerActivity = {
   tone: "primary" | "neutral" | "warning";
 };
 
-const PAYMENT_TERM_LABELS: Record<PaymentTerms, string> = {
+const PAYMENT_TERM_LABELS: Record<string, string> = {
   cod: "Cash on Delivery (COD)",
   "7days": "Net 7 Days",
   "15days": "Net 15 Days",
@@ -17,8 +17,14 @@ const PAYMENT_TERM_LABELS: Record<PaymentTerms, string> = {
   "45days": "Net 45 Days",
 };
 
-export function paymentTermsLabel(terms: PaymentTerms): string {
-  return PAYMENT_TERM_LABELS[terms] || terms;
+export function paymentTermsLabel(terms: PaymentTerms | "" | null | undefined): string {
+  if (!terms) return "Not Set";
+  const customMatch = /^custom_(\d+)$/.exec(terms);
+  if (customMatch) {
+    const days = Number(customMatch[1]);
+    return `Custom (${days} Day${days === 1 ? "" : "s"})`;
+  }
+  return PAYMENT_TERM_LABELS[terms] || String(terms);
 }
 
 export function formatProfileDate(value: string): string {

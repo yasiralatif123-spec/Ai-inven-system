@@ -23,7 +23,19 @@ export type CustomerRoute =
   | "intercity-gt"
   | "unassigned";
 
-export type PaymentTerms = "cod" | "7days" | "15days" | "30days" | "45days";
+export type FixedPaymentTerms = "cod" | "7days" | "15days" | "30days" | "45days";
+export type PaymentTerms = FixedPaymentTerms | `custom_${number}`;
+
+export function isCustomPaymentTerms(value: string): value is `custom_${number}` {
+  return /^custom_\d+$/.test(value);
+}
+
+export function getCustomPaymentDays(value: string): number | null {
+  const match = /^custom_(\d+)$/.exec(value);
+  if (!match) return null;
+  const days = Number(match[1]);
+  return Number.isInteger(days) && days >= 1 && days <= 365 ? days : null;
+}
 
 export type GracePeriod = "none" | "3days" | "5days" | "7days";
 
@@ -51,7 +63,7 @@ export type Customer = {
   creditStatus: CreditStatus;
   nearCreditLimit: boolean;
   creditLimitExceeded: boolean;
-  paymentTerms: PaymentTerms;
+  paymentTerms: PaymentTerms | "";
   openingBalance: number;
   openingBalancePaid: number;
   remainingOpeningBalance: number;
@@ -115,8 +127,10 @@ export type CreateCustomerInput = {
 
 export type UpdateCustomerInput = Omit<
   CreateCustomerInput,
-  "paymentTerms" | "openingBalance" | "gracePeriod"
->;
+  "openingBalance" | "gracePeriod"
+> & {
+  paymentTerms?: PaymentTerms;
+};
 
 export type CustomerDto = {
   _id: string;
@@ -140,7 +154,7 @@ export type CustomerDto = {
   creditStatus: CreditStatus;
   nearCreditLimit: boolean;
   creditLimitExceeded: boolean;
-  paymentTerms: PaymentTerms;
+  paymentTerms: PaymentTerms | "";
   openingBalance: number;
   openingBalancePaid: number;
   remainingOpeningBalance: number;

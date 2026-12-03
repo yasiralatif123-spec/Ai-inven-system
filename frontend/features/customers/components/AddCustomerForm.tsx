@@ -12,6 +12,7 @@ import {
 import {
   CITY_OPTIONS,
   CUSTOMER_TYPE_OPTIONS,
+  PAYMENT_TERMS_OPTIONS,
   ROUTE_OPTIONS,
   STATUS_OPTIONS,
 } from "../constants";
@@ -23,7 +24,9 @@ import type {
   CustomerRoute,
   CustomerStatus,
   CustomerType,
+  PaymentTerms,
 } from "../types";
+import { isCustomPaymentTerms } from "../types";
 
 const EMPTY_FORM: CreateCustomerInput = {
   name: "",
@@ -109,6 +112,7 @@ function SectionCard({
 export function AddCustomerForm() {
   const router = useRouter();
   const [form, setForm] = useState<CreateCustomerInput>(EMPTY_FORM);
+  const [customPaymentDays, setCustomPaymentDays] = useState("");
   const [nextCode, setNextCode] = useState("C-410");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +138,7 @@ export function AddCustomerForm() {
 
   function resetForm() {
     setForm({ ...EMPTY_FORM });
+    setCustomPaymentDays("");
     setError(null);
   }
 
@@ -171,8 +176,24 @@ export function AddCustomerForm() {
       return;
     }
 
+    const isCustomTerms = isCustomPaymentTerms(form.paymentTerms) || form.paymentTerms === ("custom" as PaymentTerms);
+    const customDaysValue = Number(customPaymentDays);
+    let paymentTerms: PaymentTerms = form.paymentTerms;
+    if (isCustomTerms) {
+      if (!Number.isInteger(customDaysValue) || customDaysValue < 1 || customDaysValue > 365) {
+        setError("Enter a valid custom payment term between 1 and 365 days");
+        return;
+      }
+      paymentTerms = `custom_${customDaysValue}` as PaymentTerms;
+    }
+    if (!paymentTerms) {
+      setError("Payment terms is required");
+      return;
+    }
+
     const payload: CreateCustomerInput = {
       ...form,
+      paymentTerms,
       name: form.name.trim(),
       businessName: form.businessName.trim(),
       address: form.address.trim(),
@@ -514,6 +535,66 @@ export function AddCustomerForm() {
                 onChange={(event) => update("ntn", event.target.value)}
                 placeholder="e.g. 7349182-3"
               />
+            </Field>
+
+            <Field
+              label={
+                <span>
+                  Payment Terms <span className="font-bold text-error">*</span>
+                </span>
+              }
+              hint="Default commercial payment terms for this customer account"
+            >
+              <div className="flex flex-col gap-2">
+                <SelectShell>
+                  <select
+                    className={SELECT_CLASS}
+                    value={
+                      isCustomPaymentTerms(form.paymentTerms) || form.paymentTerms === ("custom" as PaymentTerms)
+                        ? "custom"
+                        : form.paymentTerms
+                    }
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value === "custom") {
+                        update("paymentTerms", "custom" as PaymentTerms);
+                        return;
+                      }
+                      setCustomPaymentDays("");
+                      update("paymentTerms", value as PaymentTerms);
+                    }}
+                    required
+                  >
+                    {PAYMENT_TERMS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </SelectShell>
+                {isCustomPaymentTerms(form.paymentTerms) || form.paymentTerms === ("custom" as PaymentTerms) ? (
+                  <input
+                    className={`${INPUT_CLASS} font-mono-data`}
+                    type="number"
+                    min={1}
+                    max={365}
+                    step={1}
+                    value={customPaymentDays}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setCustomPaymentDays(value);
+                      const days = Number(value);
+                      if (Number.isInteger(days) && days >= 1 && days <= 365) {
+                        update("paymentTerms", `custom_${days}` as PaymentTerms);
+                      } else {
+                        update("paymentTerms", "custom" as PaymentTerms);
+                      }
+                    }}
+                    placeholder="Enter custom days (1-365)"
+                    required
+                  />
+                ) : null}
+              </div>
             </Field>
           </div>
         </SectionCard>
