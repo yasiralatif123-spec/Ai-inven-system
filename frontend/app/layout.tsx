@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "../features/auth/components/AuthProvider";
 import { AlertsProvider } from "../features/alerts/components/AlertsProvider";
+import { AiAssistantProvider } from "../features/ai-assistant";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -32,7 +33,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-full bg-page font-sans text-body-default text-on-surface">
         <AuthProvider>
-          <AlertsProvider>{children}</AlertsProvider>
+          <AiAssistantProvider>
+            <AlertsProvider>{children}</AlertsProvider>
+          </AiAssistantProvider>
         </AuthProvider>
       </body>
     </html>
