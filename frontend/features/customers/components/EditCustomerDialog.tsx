@@ -345,7 +345,11 @@ export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerD
                     }}
                     required
                   >
-                    <option value="">Select payment terms</option>
+                    {!form.paymentTerms ? (
+                      <option value="" disabled hidden>
+                        Select payment terms
+                      </option>
+                    ) : null}
                     {PAYMENT_TERMS_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
