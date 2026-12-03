@@ -13,7 +13,7 @@ export function useDashboard() {
   const [summary, setSummary] = useState<SaleSummaryResponse | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState<string | null>(null);
-  const [summaryRange, setSummaryRange] = useState<SaleSummaryRange>("today");
+  const [summaryRange, setSummaryRange] = useState<SaleSummaryRange>("last7");
   const [summaryCustomStartDate, setSummaryCustomStartDate] = useState("");
   const [summaryCustomEndDate, setSummaryCustomEndDate] = useState("");
   const [appliedCustomStartDate, setAppliedCustomStartDate] = useState("");
