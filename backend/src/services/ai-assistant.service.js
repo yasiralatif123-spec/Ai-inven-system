@@ -1,7 +1,7 @@
 const { randomUUID } = require("crypto");
 
-const DEFAULT_TIMEOUT_MS = 15000;
-const MAX_TIMEOUT_MS = 30000;
+const DEFAULT_TIMEOUT_MS = 60000;
+const MAX_TIMEOUT_MS = 120000;
 const MAX_REPLY_LENGTH = 20000;
 
 class AiAssistantServiceError extends Error {
@@ -170,10 +170,23 @@ function normalizeAssistantResponse(data) {
   return { reply, toolsUsed };
 }
 
+function logWebhookEvent(level, event) {
+  const logger = level === "error" ? console.error : level === "warn" ? console.warn : console.info;
+  logger("[ai-assistant]", event);
+}
+
 async function sendChatToWebhook({ message, history, auth, user }) {
   const webhookUrl = resolveWebhookUrl();
   const payload = buildPayload({ message, history, auth, user });
   const timeoutMs = getTimeoutMs();
+  const requestId = payload?.metadata?.requestId;
+  const startedAt = Date.now();
+
+  logWebhookEvent("info", {
+    event: "ai_assistant.webhook.request",
+    requestId,
+    timeoutMs,
+  });
 
   let response;
   try {
@@ -187,12 +200,16 @@ async function sendChatToWebhook({ message, history, auth, user }) {
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-      throw new AiAssistantServiceError(
-        "AI assistant is temporarily unavailable. Please try again later.",
-        502
-      );
-    }
+    const durationMs = Date.now() - startedAt;
+    const isTimeout = error?.name === "TimeoutError" || error?.name === "AbortError";
+    logWebhookEvent(isTimeout ? "warn" : "error", {
+      event: "ai_assistant.webhook.failure",
+      requestId,
+      durationMs,
+      ok: false,
+      errorType: isTimeout ? "timeout" : "network",
+      errorName: typeof error?.name === "string" ? error.name : "Error",
+    });
     throw new AiAssistantServiceError(
       "AI assistant is temporarily unavailable. Please try again later.",
       502
@@ -200,14 +217,56 @@ async function sendChatToWebhook({ message, history, auth, user }) {
   }
 
   if (!response.ok) {
+    logWebhookEvent("warn", {
+      event: "ai_assistant.webhook.failure",
+      requestId,
+      durationMs: Date.now() - startedAt,
+      ok: false,
+      status: response.status,
+      errorType: "upstream_status",
+    });
     throw new AiAssistantServiceError(
       "AI assistant is temporarily unavailable. Please try again later.",
       502
     );
   }
 
-  const data = await readJsonResponse(response);
-  return normalizeAssistantResponse(data);
+  let data;
+  try {
+    data = await readJsonResponse(response);
+  } catch (error) {
+    logWebhookEvent("warn", {
+      event: "ai_assistant.webhook.failure",
+      requestId,
+      durationMs: Date.now() - startedAt,
+      ok: false,
+      errorType: "invalid_response",
+      errorName: typeof error?.name === "string" ? error.name : "Error",
+    });
+    throw error;
+  }
+
+  try {
+    const normalized = normalizeAssistantResponse(data);
+    logWebhookEvent("info", {
+      event: "ai_assistant.webhook.response",
+      requestId,
+      durationMs: Date.now() - startedAt,
+      ok: true,
+      status: response.status,
+    });
+    return normalized;
+  } catch (error) {
+    logWebhookEvent("warn", {
+      event: "ai_assistant.webhook.failure",
+      requestId,
+      durationMs: Date.now() - startedAt,
+      ok: false,
+      errorType: "invalid_response",
+      errorName: typeof error?.name === "string" ? error.name : "Error",
+    });
+    throw error;
+  }
 }
 
 module.exports = {

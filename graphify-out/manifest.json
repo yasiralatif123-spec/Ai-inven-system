@@ -109,9 +109,9 @@
     "semantic_hash": ""
   },
   "backend/src/controllers/sale-order.controller.js": {
-    "mtime": 1796025396.2407458,
-    "seen": 1796025771.3557322,
-    "ast_hash": "2170e336ee569ae3d57d80711c8d55d1",
+    "mtime": 1796287207.189577,
+    "seen": 1796287524.683938,
+    "ast_hash": "50c6d0445f48912f07aa4899b6c50085",
     "semantic_hash": ""
   },
   "backend/src/controllers/supplier.controller.js": {
@@ -229,10 +229,10 @@
     "semantic_hash": "cc96acbf3b4391bff919e14a09995c2c"
   },
   "backend/src/models/SaleOrder.js": {
-    "mtime": 1795845988.856765,
-    "seen": 1795851566.0232458,
-    "ast_hash": "2c40acf6a3e60da745710a2069ff9550",
-    "semantic_hash": "2c40acf6a3e60da745710a2069ff9550"
+    "mtime": 1796280237.339003,
+    "seen": 1796287524.683938,
+    "ast_hash": "756f211e73671e6674e737e557484606",
+    "semantic_hash": ""
   },
   "backend/src/models/StockMovement.js": {
     "mtime": 1795688908.65301,
@@ -289,9 +289,9 @@
     "semantic_hash": ""
   },
   "backend/src/routes/sale-order.routes.js": {
-    "mtime": 1796207791.093979,
-    "seen": 1796208467.6712716,
-    "ast_hash": "019c8de45d7eb2a98afdb968c46beec5",
+    "mtime": 1796287221.8119216,
+    "seen": 1796287524.683938,
+    "ast_hash": "992c45d1f2111da0bb5e612c0b5f8c7e",
     "semantic_hash": ""
   },
   "backend/src/routes/supplier.routes.js": {
@@ -1633,10 +1633,10 @@
     "semantic_hash": "8dbe22fbbbc5b28c3a2e3a4de2280714"
   },
   "frontend/next.config.ts": {
-    "mtime": 1795334641.53635,
-    "seen": 1795801493.3048153,
-    "ast_hash": "63b16fb9ce8a5accb71515069a33fefa",
-    "semantic_hash": "63b16fb9ce8a5accb71515069a33fefa"
+    "mtime": 1796275254.3163772,
+    "seen": 1796287524.683938,
+    "ast_hash": "5ffc5fbeef9d43ce2cc2b93e7efda905",
+    "semantic_hash": ""
   },
   "frontend/package.json": {
     "mtime": 1796190260.0020015,
@@ -2066,9 +2066,9 @@
     "semantic_hash": ""
   },
   "backend/src/services/ai-assistant.service.js": {
-    "mtime": 1796209421.3002088,
-    "seen": 1796209840.2616863,
-    "ast_hash": "ecccfae9db569d3c9ff8a6da699cb079",
+    "mtime": 1796275241.4184685,
+    "seen": 1796287524.683938,
+    "ast_hash": "24ee004b9d163dc0a5f83f2d48e0a7a0",
     "semantic_hash": ""
   },
   "backend/src/validators/ai-assistant.validator.js": {
@@ -2078,9 +2078,9 @@
     "semantic_hash": ""
   },
   "backend/test/ai-assistant.test.js": {
-    "mtime": 1796209402.6704054,
-    "seen": 1796209840.2616863,
-    "ast_hash": "f37c5fb86b1f253cfc807d86c72ce4e9",
+    "mtime": 1796275300.9855053,
+    "seen": 1796287524.683938,
+    "ast_hash": "f06a7e30dd951fe3b2cb7aaf36d1e675",
     "semantic_hash": ""
   },
   "backend/src/middlewares/n8n-auth.middleware.js": {
@@ -2093,6 +2093,36 @@
     "mtime": 1796208254.4526193,
     "seen": 1796208467.6712716,
     "ast_hash": "eb4bfa8c052f107c8bdef4f7c510b82a",
+    "semantic_hash": ""
+  },
+  "backend/src/services/sale-summary.service.js": {
+    "mtime": 1796287563.3861685,
+    "seen": 1796288080.8491864,
+    "ast_hash": "4b2a91ba83df5c231105851ef7bb5dca",
+    "semantic_hash": ""
+  },
+  "backend/src/utils/date-range.js": {
+    "mtime": 1796287148.1625583,
+    "seen": 1796287524.683938,
+    "ast_hash": "a6d0842da566ca67f9bb2f048253320d",
+    "semantic_hash": ""
+  },
+  "backend/test/date-range.test.js": {
+    "mtime": 1796287251.7075007,
+    "seen": 1796287524.683938,
+    "ast_hash": "1ab76e1c5191bade8726af21ab7b77ee",
+    "semantic_hash": ""
+  },
+  "backend/test/sale-cost-snapshot.test.js": {
+    "mtime": 1796281235.0284383,
+    "seen": 1796287524.683938,
+    "ast_hash": "7b73eda91aa0f8275585c2c7aaf72adc",
+    "semantic_hash": ""
+  },
+  "backend/test/sale-order-summary.test.js": {
+    "mtime": 1796287569.129813,
+    "seen": 1796288080.8491864,
+    "ast_hash": "5f751346a90bbd46d0a965e011dfad86",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

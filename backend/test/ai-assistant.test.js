@@ -8,6 +8,7 @@ const {
   buildPayload,
   normalizeAssistantResponse,
   AiAssistantServiceError,
+  getTimeoutMs,
 } = require("../src/services/ai-assistant.service");
 
 describe("AI assistant webhook integration", () => {
@@ -335,5 +336,29 @@ describe("AI assistant webhook integration", () => {
     ["object without supported fields", { message: "wrong shape", foo: "bar" }],
   ])("service rejects invalid n8n response shape: %s", (_name, payload) => {
     expect(() => normalizeAssistantResponse(payload)).toThrow(AiAssistantServiceError);
+  });
+
+  test("getTimeoutMs returns default when missing/empty/invalid/zero/negative", () => {
+    delete process.env.AI_ASSISTANT_TIMEOUT_MS;
+    expect(getTimeoutMs()).toBe(60000);
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "";
+    expect(getTimeoutMs()).toBe(60000);
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "abc";
+    expect(getTimeoutMs()).toBe(60000);
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "0";
+    expect(getTimeoutMs()).toBe(60000);
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "-1";
+    expect(getTimeoutMs()).toBe(60000);
+  });
+
+  test("getTimeoutMs returns configured value and caps excessive values", () => {
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "90000";
+    expect(getTimeoutMs()).toBe(90000);
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "120000";
+    expect(getTimeoutMs()).toBe(120000);
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "999999";
+    expect(getTimeoutMs()).toBe(120000);
+    process.env.AI_ASSISTANT_TIMEOUT_MS = "60000.9";
+    expect(getTimeoutMs()).toBe(60000);
   });
 });

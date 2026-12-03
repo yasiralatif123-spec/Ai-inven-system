@@ -8,6 +8,7 @@ const {
   createSaleOrder,
   updateSaleOrder,
   getSaleOrders,
+  getSaleOrderSummary,
   getSaleOrderById,
   getSaleOrderByNumber,
   updateSaleOrderStatus,
@@ -19,6 +20,7 @@ const router = express.Router();
 const sensitive = requireRoleWhenEnforced("owner", "admin");
 
 router.get("/", enforceTenantAuthOrN8n, getSaleOrders);
+router.get("/summary", enforceTenantAuthOrN8n, getSaleOrderSummary);
 router.get("/number/:orderNumber", enforceTenantAuth, getSaleOrderByNumber);
 router.get("/:id", enforceTenantAuth, getSaleOrderById);
 router.post("/", enforceTenantAuth, sensitive, createSaleOrder);

@@ -18,6 +18,14 @@ const {
   sumPayments,
 } = require("../utils/payment-accounting");
 const { tenantFilter } = require("../utils/tenant");
+const {
+  DateRangeError,
+  resolveSaleSummaryRange,
+} = require("../utils/date-range");
+const {
+  getSaleSummaryTimeZone,
+  buildSaleSummary,
+} = require("../services/sale-summary.service");
 const { isAllowedSaleTransition } = require("../utils/lifecycle");
 const { resolveActorName, DEFAULT_ACTOR_NAME } = require("../utils/actor");
 const { publishAlertsChanged } = require("../services/alert-events.service");
@@ -193,6 +201,59 @@ function sameCatalogSnapshot(previousItem, product, requestedProductId, sku) {
   return Boolean(previousSku && currentSku && previousSku === currentSku);
 }
 
+function parseCanonicalStoredPrice(value) {
+  if (typeof value !== "string") return parseCanonicalPrice(value);
+  const text = value.trim().replace(/,/g, "");
+  return text === "" ? null : parseCanonicalPrice(text);
+}
+
+function resolveItemCostSnapshot({ product, previousItem, keepSnapshot, baseQuantity }) {
+  const previousCostSource = cleanString(previousItem?.costSource);
+  const previousCostBasis = parseCanonicalStoredPrice(previousItem?.costBasis);
+  const previousCostTotal = parseStoredMoney(previousItem?.costTotal);
+  const previousCostCapturedAt = previousItem?.costCapturedAt
+    ? new Date(previousItem.costCapturedAt)
+    : null;
+
+  // Editing the same product+unit preserves the historical snapshot. Quantity
+  // changes recompute costTotal from the preserved per-Piece costBasis.
+  if (
+    keepSnapshot &&
+    previousCostSource &&
+    previousCostSource !== "unknown" &&
+    previousCostBasis !== null &&
+    previousCostBasis > 0 &&
+    previousCostTotal !== null
+  ) {
+    return {
+      costBasis: previousCostBasis,
+      costTotal: roundMoney(previousCostBasis * baseQuantity),
+      costSource: previousCostSource,
+      costCapturedAt:
+        previousCostCapturedAt && !Number.isNaN(previousCostCapturedAt.getTime())
+          ? previousCostCapturedAt
+          : new Date(),
+    };
+  }
+
+  const catalogCostBasis = product ? parseCanonicalPrice(product.purchasePrice) : null;
+  if (catalogCostBasis !== null && catalogCostBasis > 0) {
+    return {
+      costBasis: catalogCostBasis,
+      costTotal: roundMoney(catalogCostBasis * baseQuantity),
+      costSource: "product_purchase_price",
+      costCapturedAt: new Date(),
+    };
+  }
+
+  return {
+    costBasis: null,
+    costTotal: null,
+    costSource: "unknown",
+    costCapturedAt: null,
+  };
+}
+
 async function findOrder(id, session = null, req = null) {
   const scope = req ? scopedFilter(req) : {};
   const key = cleanString(id);
@@ -224,7 +285,7 @@ async function findProductForItem(item, session = null, req = null) {
   const productId = cleanString(item?.productId);
   if (productId && mongoose.isValidObjectId(productId)) {
     const query = Product.findOne({ ...scope, _id: productId }).select(
-      "sku title openingStock uom wholesalePrice"
+      "sku title openingStock uom wholesalePrice purchasePrice"
     );
     if (session) query.session(session);
     const byId = await query.lean();
@@ -235,7 +296,7 @@ async function findProductForItem(item, session = null, req = null) {
   if (!sku) return null;
 
   const query = Product.findOne({ ...scope, sku }).select(
-    "sku title openingStock uom wholesalePrice"
+    "sku title openingStock uom wholesalePrice purchasePrice"
   );
   if (session) query.session(session);
   return query.lean();
@@ -400,6 +461,12 @@ async function buildOrderChanges(body, existingOrder = null, session = null, req
         ? savedUnitPrice
         : catalogUnitPrice ?? 0
       : unitPrice;
+    const costSnapshot = resolveItemCostSnapshot({
+      product,
+      previousItem,
+      keepSnapshot,
+      baseQuantity,
+    });
 
     items.push({
       name,
@@ -411,6 +478,7 @@ async function buildOrderChanges(body, existingOrder = null, session = null, req
       priceBasis: product ? "catalog" : "manual",
       basePrice,
       unitPrice: effectiveUnitPrice,
+      ...costSnapshot,
       available: product ? Math.max(0, toNumber(product.openingStock)) : 0,
       stockDeducted: Boolean(product),
       // Catalog lines use canonical per-Piece pricing; manual lines keep the
@@ -427,6 +495,14 @@ async function buildOrderChanges(body, existingOrder = null, session = null, req
   const discount = clamp(requireMoney(body.discount, "Discount"), 0, subtotal);
   const freight = requireMoney(body.freight, "Freight");
   const total = subtotal - discount + freight;
+  const hasUnknownCost = items.some(
+    (item) => item.costTotal === null || item.costTotal === undefined
+  );
+  const cost = hasUnknownCost
+    ? null
+    : roundMoney(items.reduce((sum, item) => sum + item.costTotal, 0));
+  const profit = hasUnknownCost ? null : roundMoney(subtotal - discount - cost);
+  const profitStatus = hasUnknownCost ? "incomplete" : "complete";
 
   let requestedPaid = 0;
   if (requestedPaymentStatus === "paid") {
@@ -527,6 +603,9 @@ async function buildOrderChanges(body, existingOrder = null, session = null, req
       discount,
       freight,
       total,
+      cost,
+      profit,
+      profitStatus,
       paid,
       outstanding,
       dueDate,
@@ -832,6 +911,48 @@ async function getSaleOrders(req, res, next) {
     return res.status(200).json({ orders });
   } catch (error) {
     return next(error);
+  }
+}
+
+async function getSaleOrderSummary(req, res, next) {
+  res.set("Cache-Control", "no-store");
+  try {
+    // Unlike the legacy list endpoint, this aggregate always requires a valid
+    // authenticated business and is always scoped to it. Never read businessId
+    // from query/body input.
+    const rawBusinessId = req?.auth?.businessId;
+    const businessId =
+      rawBusinessId && String(rawBusinessId) !== "null" && String(rawBusinessId) !== "undefined"
+        ? String(rawBusinessId)
+        : null;
+    if (!businessId || !mongoose.isValidObjectId(businessId)) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    const businessTimezone = await getSaleSummaryTimeZone(businessId);
+    let resolvedRange;
+    try {
+      resolvedRange = resolveSaleSummaryRange({
+        range: req.query?.range,
+        startDate: req.query?.startDate,
+        endDate: req.query?.endDate,
+        timezone: businessTimezone,
+        now: new Date(),
+      });
+    } catch (error) {
+      if (error instanceof DateRangeError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+
+    const summary = await buildSaleSummary({ businessId, resolvedRange });
+    return res.status(200).json(summary);
+  } catch (error) {
+    // The global error handler echoes err.message (and a stack outside
+    // production), so never let aggregation/database internals reach it here.
+    console.error("Failed to build sale order summary", error);
+    return res.status(500).json({ message: "Unable to build sales summary" });
   }
 }
 
@@ -1266,6 +1387,7 @@ module.exports = {
   createSaleOrder,
   updateSaleOrder,
   getSaleOrders,
+  getSaleOrderSummary,
   getSaleOrderById,
   getSaleOrderByNumber,
   updateSaleOrderStatus,
