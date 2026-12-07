@@ -679,10 +679,10 @@
     "semantic_hash": "cb198d716fb0ef466dcddba1fa1a8d75"
   },
   "frontend/app/products/add/page.tsx": {
-    "mtime": 1795847958.6035323,
-    "seen": 1795851566.0583956,
-    "ast_hash": "246affe4478720ee5f4e046a79312c90",
-    "semantic_hash": "246affe4478720ee5f4e046a79312c90"
+    "mtime": 1796673198.401984,
+    "seen": 1796673296.2687314,
+    "ast_hash": "fc19c87ec1dbbf879ad1841c04879d1c",
+    "semantic_hash": ""
   },
   "frontend/app/products/components/EditProductModal.tsx": {
     "mtime": 1795847976.5250118,
@@ -709,9 +709,9 @@
     "semantic_hash": "41d2a2b895609b449c7a106fcf21bf44"
   },
   "frontend/app/products/product-options.ts": {
-    "mtime": 1796659044.9050062,
-    "seen": 1796660874.7235613,
-    "ast_hash": "e63fbc090c40a37d6367934d7a0db8a5",
+    "mtime": 1796673198.4009778,
+    "seen": 1796673296.2687314,
+    "ast_hash": "863e0f8e8204d1caeb3574a7a6924ee9",
     "semantic_hash": ""
   },
   "frontend/app/products/product-utils.ts": {

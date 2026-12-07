@@ -35,7 +35,7 @@ const initialForm = {
   uom: "Carton",
   openingStock: "0",
   reorderThreshold: "",
-  warehouse: "Lahore Central Warehouse (Depot 01 - Kot Lakhpat)",
+  warehouse: "Karachi",
   rackBay: "",
   catalogStatus: "active",
   batchTracking: false,

@@ -11,10 +11,12 @@ export const PRODUCT_CATEGORIES = [
 export const STOCK_UNITS = ["Carton", "Box", "Piece"] as const;
 
 export const WAREHOUSES = [
-  "Lahore Central Warehouse (Depot 01 - Kot Lakhpat)",
-  "Multan Industrial Hub Depot (Depot 02)",
-  "Faisalabad Transit Facility (Depot 03)",
-  "Karachi Port Bonded Terminal (Depot 04)",
+  "Karachi",
+  "TandoAllayar",
+  "TandoAdam",
+  "Hydrabad",
+  "Lahore",
+  "Rawalpindi",
 ] as const;
 
 export const CATALOG_STATUSES = [
