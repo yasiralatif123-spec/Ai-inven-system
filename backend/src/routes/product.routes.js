@@ -17,7 +17,7 @@ const router = express.Router();
 router.get("/", enforceTenantAuthOrN8n, getProducts);
 router.get("/sku/:sku", enforceTenantAuth, getProductBySku);
 router.get("/:id", enforceTenantAuth, getProductById);
-router.post("/", enforceTenantAuth, upload.single("image"), createProduct);
+router.post("/", enforceTenantAuthOrN8n, upload.single("image"), createProduct);
 router.post("/:id/adjust-stock", enforceTenantAuth, adjustStock);
 router.put("/:id", enforceTenantAuth, upload.single("image"), updateProduct);
 router.delete("/:id", enforceTenantAuth, deleteProduct);

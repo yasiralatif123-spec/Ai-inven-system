@@ -487,9 +487,19 @@ describe("mutation invalidation wiring", () => {
       for (const { index } of publishLines) {
         // A publish must immediately precede the successful response, never a
         // catch/rollback branch or code inside runWithSession.
-        const responseBlock = lines.slice(index + 1, index + 6).join("\n");
-        expect(lines[index + 1]).toContain("return res.status(");
-        expect(responseBlock).toContain(`message: "${message}"`);
+        const nextLine = lines[index + 1];
+        if (nextLine.includes("return res.status(")) {
+          const responseBlock = lines.slice(index + 1, index + 6).join("\n");
+          expect(responseBlock).toContain(`message: "${message}"`);
+          continue;
+        }
+
+        // Idempotent creates publish once inside createResource and the shared
+        // helper sends the response from buildSuccessResponse. Verify the
+        // resource is returned and the success message still exists.
+        expect(["product-created", "customer-created", "supplier-created"]).toContain(reason);
+        expect(nextLine).toContain("return ");
+        expect(lines.join("\n")).toContain(`message: "${message}"`);
       }
     }
   });

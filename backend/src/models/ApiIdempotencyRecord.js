@@ -1,6 +1,6 @@
 ﻿const mongoose = require("mongoose");
 
-const IDEMPOTENCY_SCOPES = ["supplier-create", "customer-create"];
+const IDEMPOTENCY_SCOPES = ["supplier-create", "customer-create", "product-create"];
 const IDEMPOTENCY_STATUSES = ["in_progress", "completed", "failed"];
 
 const apiIdempotencyRecordSchema = new mongoose.Schema(

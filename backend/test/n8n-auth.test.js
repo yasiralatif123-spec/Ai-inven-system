@@ -157,15 +157,16 @@ describe("n8n service auth for /api/products", () => {
     expect(res.status).toBe(401);
   });
 
-  test("does not accept n8n secret on write endpoints (POST /api/products)", async () => {
+  test("accepts n8n secret on POST /api/products and requires an Idempotency-Key", async () => {
     await createBusiness({ name: "Biz A", isActive: true });
 
     const res = await request(app)
       .post("/api/products")
       .set("x-n8n-secret", "test-n8n-secret-value")
-      .send({ title: "X", sku: "SKU-X", category: "Cat", brand: "Brand" });
+      .send({ title: "X", sku: "SKU-X", category: "Cat", brand: "Brand", reorderThreshold: 1 });
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Idempotency-Key/i);
   });
 });
 
