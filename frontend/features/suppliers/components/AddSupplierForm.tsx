@@ -149,10 +149,23 @@ export function AddSupplierForm() {
   }
 
   async function save(addAnother = false) {
-    setSaving(true);
     setError(null);
     setSuccess(null);
 
+    if (!form.email.trim()) {
+      setError("Email address is required");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError("Enter a valid email address");
+      return;
+    }
+    if (!Array.isArray(form.productIds) || form.productIds.length === 0) {
+      setError("Select at least one supplied product");
+      return;
+    }
+
+    setSaving(true);
     try {
       const created = await createSupplier(form);
       // Mark a successful submit so the Activity cleanup can clear stale messages
@@ -348,10 +361,9 @@ export function AddSupplierForm() {
 
             <Field
               label={
-                <>
-                  <span>Email Address</span>
-                  <span className="font-mono-data-sm font-normal text-on-surface-variant">(Optional)</span>
-                </>
+                <span>
+                  Email Address <span className="text-error">*</span>
+                </span>
               }
               hint="Automated dispatch for purchase orders and payment remittances."
             >
@@ -361,6 +373,7 @@ export function AddSupplierForm() {
                 onChange={(event) => update("email", event.target.value)}
                 placeholder="dispatch@dalda-agency.pk"
                 type="email"
+                required
               />
             </Field>
 
@@ -413,12 +426,11 @@ export function AddSupplierForm() {
 
           <Field
             label={
-              <>
-                <span>Supplied Products</span>
-                <span className="font-mono-data-sm font-normal text-on-surface-variant">(Optional)</span>
-              </>
+              <span>
+                Supplied Products <span className="text-error">*</span>
+              </span>
             }
-            hint="Search and select products from the catalog that this supplier can fulfil."
+            hint="Search and select at least one product from the catalog that this supplier can fulfil."
           >
             <ProductMultiSelect
               selectedIds={form.productIds}

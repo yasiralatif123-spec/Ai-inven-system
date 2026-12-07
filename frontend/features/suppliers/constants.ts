@@ -31,11 +31,13 @@ export const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
 
 export const HUB_OPTIONS: Array<{ value: HubKey; label: string }> = [
   { value: "", label: "Select Primary Supply Hub" },
-  { value: "karachi", label: "Karachi (SITE / Korangi Hub)" },
-  { value: "lahore", label: "Lahore (Shah Alam / Badami Bagh)" },
-  { value: "faisalabad", label: "Faisalabad Central" },
-  { value: "multan", label: "Multan Industrial" },
-  { value: "rawalpindi", label: "Rawalpindi Grain Market" },
+  { value: "karachi", label: "Karachi" },
+  { value: "tandoallahyar", label: "Tando Allahyar" },
+  { value: "hyderabad", label: "Hyderabad" },
+  { value: "rawalpindi", label: "Rawalpindi" },
+  { value: "lahore", label: "Lahore" },
+  { value: "quetta", label: "Quetta" },
+  { value: "kashmir", label: "Kashmir" },
 ];
 
 export const PAYMENT_TERM_OPTIONS: Array<{ value: PaymentTerms; label: string }> = [

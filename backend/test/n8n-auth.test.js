@@ -304,7 +304,7 @@ describe("n8n service auth for Phase 1 GET endpoints", () => {
       seed: async (businessId) => seedSupplier(businessId, { name: "N8N Supplier" }),
       expectedField: "name",
       expectedValue: "N8N Supplier",
-      write: { method: "post", path: "/api/suppliers", body: { name: "X", contactPerson: "C", phone: "1", address: "A", paymentTerms: "net-30" } },
+      write: { method: "post", path: "/api/suppliers", body: { name: "X", contactPerson: "C", phone: "1", address: "A", paymentTerms: "net-30" }, expectStatus: 400 },
     },
     {
       name: "customers",
@@ -313,7 +313,7 @@ describe("n8n service auth for Phase 1 GET endpoints", () => {
       seed: async (businessId) => seedCustomer(businessId, { name: "N8N Customer" }),
       expectedField: "name",
       expectedValue: "N8N Customer",
-      write: { method: "post", path: "/api/customers", body: { name: "X", businessName: "B", phone: "1", city: "Lahore", address: "A", customerType: "Retailer" } },
+      write: { method: "post", path: "/api/customers", body: { name: "X", businessName: "B", phone: "1", city: "Lahore", address: "A", customerType: "Retailer" }, expectStatus: 400 },
     },
     {
       name: "sale orders",
@@ -383,12 +383,12 @@ describe("n8n service auth for Phase 1 GET endpoints", () => {
     expect(res.body[bodyKey].length).toBeGreaterThanOrEqual(1);
   });
 
-  test.each(cases)("rejects write endpoint with only n8n secret for $name", async ({ write }) => {
+  test.each(cases)("handles write endpoint with only n8n secret for $name", async ({ write }) => {
     await createBusiness({ name: "Biz A", isActive: true });
     let req = request(app)[write.method](write.path).set("x-n8n-secret", "test-n8n-secret-value");
     if (write.body !== undefined) req = req.send(write.body);
     const res = await req;
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(write.expectStatus || 401);
   });
 
   test("enforces tenant isolation on n8n GET /api/suppliers (single active business)", async () => {

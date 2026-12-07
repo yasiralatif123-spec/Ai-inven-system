@@ -39,15 +39,13 @@ export const TYPE_FILTER_OPTIONS = [
 ];
 
 export const CITY_OPTIONS: Array<{ value: City; label: string }> = [
-  { value: "Lahore", label: "Lahore (Central Punjab Hub)" },
-  { value: "Karachi", label: "Karachi (Sindh Port Operations)" },
-  { value: "Rawalpindi", label: "Rawalpindi / Islamabad (Capital Territory)" },
-  { value: "Faisalabad", label: "Faisalabad (Textile Grid)" },
-  { value: "Multan", label: "Multan (South Punjab Zone)" },
-  { value: "Peshawar", label: "Peshawar (KP Northern Hub)" },
-  { value: "Quetta", label: "Quetta (Balochistan Distribution)" },
-  { value: "Gujranwala", label: "Gujranwala (Industrial Belt)" },
-  { value: "Sialkot", label: "Sialkot (Export Processing)" },
+  { value: "Karachi", label: "Karachi" },
+  { value: "Tando Allahyar", label: "Tando Allahyar" },
+  { value: "Hyderabad", label: "Hyderabad" },
+  { value: "Rawalpindi", label: "Rawalpindi" },
+  { value: "Lahore", label: "Lahore" },
+  { value: "Quetta", label: "Quetta" },
+  { value: "Kashmir", label: "Kashmir" },
 ];
 
 export const STATUS_OPTIONS: Array<{ value: CustomerStatus; label: string }> = [

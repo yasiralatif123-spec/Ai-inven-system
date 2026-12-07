@@ -93,6 +93,9 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
     return form.productIds.filter((id) => catalogIds.has(id));
   }, [catalogIds, form.productIds, products.length]);
   const staleProductCount = form.productIds.length - selectedProductIds.length;
+  const legacyMissingEmail = !supplier.email.trim();
+  const legacyMissingProducts =
+    !Array.isArray(supplier.productIds) || supplier.productIds.length === 0;
 
   function update<K extends keyof UpdateSupplierInput>(key: K, value: UpdateSupplierInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -127,8 +130,17 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
       setError("Warehouse address is required");
       return;
     }
-    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    if (!form.email.trim()) {
+      if (!legacyMissingEmail) {
+        setError("Email address is required");
+        return;
+      }
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setError("Enter a valid email address");
+      return;
+    }
+    if (selectedProductIds.length === 0 && !legacyMissingProducts) {
+      setError("Select at least one supplied product");
       return;
     }
     if (!form.paymentTerms) {
@@ -218,11 +230,13 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
                 onChange={(event) => update("phone", event.target.value)}
               />
             </Field>
-            <Field label="Dispatch Email">
+            <Field label={legacyMissingEmail ? "Dispatch Email" : "Dispatch Email *"}>
               <input
                 className={INPUT_CLASS}
                 value={form.email}
                 onChange={(event) => update("email", event.target.value)}
+                required={!legacyMissingEmail}
+                type="email"
               />
             </Field>
             <Field label="Primary Supply Hub">
@@ -301,7 +315,7 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
               </Field>
             </div>
             <div className="sm:col-span-2">
-              <Field label="Supplied Products">
+              <Field label={legacyMissingProducts ? "Supplied Products" : "Supplied Products *"}>
                 <div className="flex flex-col gap-1">
                   <ProductMultiSelect
                     selectedIds={selectedProductIds}                    onChange={handleProductIdsChange}                    products={products}

@@ -1,14 +1,28 @@
 import type { OpeningBalancePaymentRecord } from "../profiles/types";
 
-export type HubKey = "" | "karachi" | "lahore" | "faisalabad" | "multan" | "rawalpindi";
+export type HubKey =
+  | ""
+  | "karachi"
+  | "tandoallahyar"
+  | "hyderabad"
+  | "rawalpindi"
+  | "lahore"
+  | "quetta"
+  | "kashmir"
+  // Legacy keys kept for existing records; UI no longer offers them
+  | "faisalabad"
+  | "multan";
 export type PaymentTerms = "net-15" | "net-30" | "net-7" | "cod" | "advance";
 export type SupplierStatus = "Active" | "On Hold" | "Inactive";
 
 export type SupplierRegion =
   | "Karachi"
   | "Lahore"
-  | "Faisalabad & Multan"
-  | "Rawalpindi & KPK";
+  | "Hyderabad & Sindh"
+  | "Rawalpindi & KPK"
+  | "Balochistan"
+  | "Kashmir"
+  | "Faisalabad & Multan";
 
 export type PayableTone = "danger" | "muted" | "success";
 

@@ -41,7 +41,7 @@ const EMPTY_FORM: CreateCustomerInput = {
   route: "lahore-central",
   ntn: "",
   creditLimit: 0,
-  paymentTerms: "15days",
+  paymentTerms: "cod",
   openingBalance: 0,
   gracePeriod: "none",
   notes: "",

@@ -52,6 +52,7 @@ async function resolveN8nBusinessContext(req, res, next) {
     req.auth = {
       businessId: String(businesses[0]._id),
       source: "n8n-service",
+      id: null,
     };
     req.tenantEnforced = isEnabled(process.env.TENANT_ENFORCEMENT);
     return next();

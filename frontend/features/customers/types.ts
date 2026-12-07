@@ -5,15 +5,13 @@ export type CustomerStatus = "Active" | "Inactive" | "Blocked";
 export type CustomerType = "Wholesale" | "Retailer" | "Distributor" | "Other";
 
 export type City =
-  | "Lahore"
   | "Karachi"
+  | "Tando Allahyar"
+  | "Hyderabad"
   | "Rawalpindi"
-  | "Faisalabad"
-  | "Multan"
-  | "Peshawar"
+  | "Lahore"
   | "Quetta"
-  | "Gujranwala"
-  | "Sialkot";
+  | "Kashmir";
 
 export type CustomerRoute =
   | "lahore-central"

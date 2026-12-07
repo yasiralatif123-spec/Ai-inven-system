@@ -31,10 +31,24 @@ function toHubKey(dto: SupplierDto): HubKey {
   const matched = HUB_OPTIONS.find((option) => option.value && option.label === dto.hub);
   if (matched) return matched.value;
 
+  const hub = String(dto.hub || "").toLowerCase();
+  if (hub.includes("tando")) return "tandoallahyar";
+  if (hub.includes("hyderabad")) return "hyderabad";
+  if (hub.includes("quetta")) return "quetta";
+  if (hub.includes("kashmir")) return "kashmir";
+  if (hub.includes("karachi")) return "karachi";
+  if (hub.includes("lahore")) return "lahore";
+  if (hub.includes("rawalpindi")) return "rawalpindi";
+  if (hub.includes("faisalabad")) return "faisalabad";
+  if (hub.includes("multan")) return "multan";
+
   if (dto.region === "Karachi") return "karachi";
   if (dto.region === "Lahore") return "lahore";
   if (dto.region === "Rawalpindi & KPK") return "rawalpindi";
   if (dto.region === "Faisalabad & Multan") return "faisalabad";
+  if (dto.region === "Hyderabad & Sindh") return "hyderabad";
+  if (dto.region === "Balochistan") return "quetta";
+  if (dto.region === "Kashmir") return "kashmir";
   return "";
 }
 

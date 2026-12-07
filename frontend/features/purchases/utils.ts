@@ -212,11 +212,15 @@ export function toPurchaseRecord(dto: PurchaseDto): PurchaseRecord {
 
 function hubKeyFromString(hub: string): HubKey {
   const normalized = String(hub || "").toLowerCase();
+  if (normalized.includes("tando")) return "tandoallahyar";
+  if (normalized.includes("hyderabad")) return "hyderabad";
   if (normalized.includes("karachi")) return "karachi";
   if (normalized.includes("lahore")) return "lahore";
   if (normalized.includes("faisalabad")) return "faisalabad";
   if (normalized.includes("multan")) return "multan";
   if (normalized.includes("rawalpindi")) return "rawalpindi";
+  if (normalized.includes("quetta")) return "quetta";
+  if (normalized.includes("kashmir")) return "kashmir";
   return "";
 }
 
@@ -225,6 +229,10 @@ function regionFromHub(hub: string): SupplierRegion {
   if (key === "karachi") return "Karachi";
   if (key === "lahore") return "Lahore";
   if (key === "faisalabad" || key === "multan") return "Faisalabad & Multan";
+  if (key === "rawalpindi") return "Rawalpindi & KPK";
+  if (key === "tandoallahyar" || key === "hyderabad") return "Hyderabad & Sindh";
+  if (key === "quetta") return "Balochistan";
+  if (key === "kashmir") return "Kashmir";
   return "Rawalpindi & KPK";
 }
 

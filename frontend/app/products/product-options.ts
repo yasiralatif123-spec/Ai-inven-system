@@ -2,6 +2,7 @@ export const PRODUCT_CATEGORIES = [
   "Cooking Oil & Ghee",
   "Spices & Staples",
   "Beverages",
+  "Drinks",
   "Tea & Hot Drinks",
   "Snacks & Confectionery",
   "Personal Care",

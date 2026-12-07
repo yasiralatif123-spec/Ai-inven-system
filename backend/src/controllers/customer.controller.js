@@ -12,6 +12,12 @@ const {
   OpeningBalancePaymentConflictError,
   OpeningBalancePaymentNotFoundError,
 } = require("../utils/opening-balance-payments");
+const {
+  executeIdempotentCreate,
+  IdempotencyConflictError,
+  IdempotencyValidationError,
+  requireIdempotencyKeyIfNeeded,
+} = require("../utils/api-idempotency");
 
 function isTenantEnforced(req) {
   return req.tenantEnforced === true && Boolean(req.auth?.businessId);
@@ -34,13 +40,17 @@ async function customerResponse(customer, req) {
 }
 
 const CITIES = {
-  Lahore: "Lahore (Central Punjab Hub)",
-  Karachi: "Karachi (Sindh Port Operations)",
-  Rawalpindi: "Rawalpindi / Islamabad (Capital Territory)",
+  Karachi: "Karachi",
+  "Tando Allahyar": "Tando Allahyar",
+  Hyderabad: "Hyderabad",
+  Rawalpindi: "Rawalpindi",
+  Lahore: "Lahore",
+  Quetta: "Quetta",
+  Kashmir: "Kashmir",
+  // Legacy accepted values (kept for existing records; UI no longer offers them)
   Faisalabad: "Faisalabad (Textile Grid)",
   Multan: "Multan (South Punjab Zone)",
   Peshawar: "Peshawar (KP Northern Hub)",
-  Quetta: "Quetta (Balochistan Distribution)",
   Gujranwala: "Gujranwala (Industrial Belt)",
   Sialkot: "Sialkot (Export Processing)",
 };
@@ -204,16 +214,16 @@ function buildCustomerChanges(body, req = null) {
     orders: 0,
     totalPurchases: 0,
     outstanding: openingBalance,
-    createdBy: resolveActorName(req),
+    createdBy: req?.auth?.source === "n8n-service" ? "n8n-service" : resolveActorName(req),
   };
 }
 
 function handleControllerError(error, res, next) {
-  if (error instanceof ValidationError || error instanceof OpeningBalancePaymentValidationError) {
+  if (error instanceof ValidationError || error instanceof OpeningBalancePaymentValidationError || error instanceof IdempotencyValidationError) {
     return res.status(400).json({ message: error.message });
   }
-  if (error instanceof OpeningBalancePaymentConflictError) {
-    return res.status(409).json({ message: error.message });
+  if (error instanceof OpeningBalancePaymentConflictError || error instanceof IdempotencyConflictError) {
+    return res.status(error.statusCode || 409).json({ message: error.message, code: error.code });
   }
   if (error instanceof OpeningBalancePaymentNotFoundError) {
     return res.status(404).json({ message: error.message });
@@ -285,31 +295,74 @@ async function getCustomerByCode(req, res, next) {
   }
 }
 
+function customerIdempotencyPayload(changes) {
+  return {
+    name: changes.name,
+    businessName: changes.businessName,
+    phone: changes.phone,
+    altPhone: changes.altPhone,
+    email: changes.email,
+    city: changes.city,
+    address: changes.address,
+    customerType: changes.customerType,
+    status: changes.status,
+    route: changes.route,
+    ntn: changes.ntn,
+    creditLimit: changes.creditLimit,
+    paymentTerms: changes.paymentTerms,
+    openingBalance: changes.openingBalance,
+    gracePeriod: changes.gracePeriod,
+    notes: changes.notes,
+  };
+}
+
 async function createCustomer(req, res, next) {
   try {
+    requireIdempotencyKeyIfNeeded(req);
     const changes = buildCustomerChanges(req.body || {}, req);
-    let customer;
+    const requestPayload = customerIdempotencyPayload(changes);
 
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      try {
-        customer = await Customer.create({
-          ledgerCode: await generateLedgerCode(req),
-          ...changes,
-          ...(isTenantEnforced(req)
-            ? { businessId: req.auth.businessId, createdByUserId: req.auth.id }
-            : {}),
-        });
-        break;
-      } catch (error) {
-        if (error?.code === 11000 && attempt < 4) continue;
-        throw error;
-      }
-    }
+    return await executeIdempotentCreate({
+      req,
+      res,
+      scope: "customer-create",
+      requestPayload,
+      Model: Customer,
+      buildSuccessResponse: async (customer) => ({
+        message: "Customer created",
+        customer: await customerResponse(customer, req),
+      }),
+      createResource: async (resourceId) => {
+        let customer;
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          try {
+            customer = await Customer.create({
+              ...(resourceId ? { _id: resourceId } : {}),
+              ledgerCode: await generateLedgerCode(req),
+              ...changes,
+              ...(isTenantEnforced(req)
+                ? {
+                    businessId: req.auth.businessId,
+                    createdByUserId: req.auth.id || null,
+                  }
+                : { createdByUserId: null }),
+            });
+            break;
+          } catch (error) {
+            if (error?.code === 11000) {
+              if (resourceId) {
+                const existingById = await Customer.findOne(scopedFilter(req, { _id: resourceId }));
+                if (existingById) throw error;
+              }
+              if (attempt < 4) continue;
+            }
+            throw error;
+          }
+        }
 
-    publishAlertsChanged(req, "customer-created");
-    return res.status(201).json({
-      message: "Customer created",
-      customer: await customerResponse(customer, req),
+        publishAlertsChanged(req, "customer-created");
+        return customer;
+      },
     });
   } catch (error) {
     return handleControllerError(error, res, next);

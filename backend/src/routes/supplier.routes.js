@@ -19,7 +19,7 @@ router.get("/next-code", enforceTenantAuth, getNextSupplierCode);
 router.get("/", enforceTenantAuthOrN8n, getSuppliers);
 router.get("/code/:supplierCode", enforceTenantAuth, getSupplierByCode);
 router.get("/:id", enforceTenantAuth, getSupplierById);
-router.post("/", enforceTenantAuth, createSupplier);
+router.post("/", enforceTenantAuthOrN8n, createSupplier);
 router.put("/:id", enforceTenantAuth, updateSupplier);
 router.post("/:id/opening-balance-payments", enforceTenantAuth, recordSupplierOpeningBalancePayment);
 router.post("/:id/opening-balance-payments/:paymentId/reversal", enforceTenantAuth, reverseSupplierOpeningBalancePayment);
