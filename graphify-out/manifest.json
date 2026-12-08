@@ -259,10 +259,10 @@
     "semantic_hash": "758361460dd4cfb307e72fd87fa5c404"
   },
   "backend/src/routes/brand.routes.js": {
-    "mtime": 1795631066.7529666,
-    "seen": 1795801493.236167,
-    "ast_hash": "9468a54bdaac669727ede076a1f68434",
-    "semantic_hash": "9468a54bdaac669727ede076a1f68434"
+    "mtime": 1796716901.2057104,
+    "seen": 1796717248.1758168,
+    "ast_hash": "90c94356af1ecdef47f35fd464d01c5c",
+    "semantic_hash": ""
   },
   "backend/src/routes/customer.routes.js": {
     "mtime": 1796326653.9775076,
@@ -2195,6 +2195,12 @@
     "mtime": 1796290766.3044,
     "seen": 1796660874.7240698,
     "ast_hash": "3607ea45aaa8c0b4778ebf77e8d89424",
+    "semantic_hash": ""
+  },
+  "backend/test/n8n-brand-list.test.js": {
+    "mtime": 1796716967.5980868,
+    "seen": 1796717248.1758168,
+    "ast_hash": "0ce96047e685d065a806c666485c61c5",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
