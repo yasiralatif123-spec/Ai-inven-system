@@ -5,16 +5,19 @@ import {
   GRACE_DAY_OPTIONS,
   HUB_OPTIONS,
   PAYMENT_TERM_OPTIONS,
-  TAX_STATUS_OPTIONS,
 } from "../constants";
-import { updateSupplier } from "../services/supplier.service";
+import { OpeningBalancePaymentSection } from "../../profiles/OpeningBalancePaymentSection";
+import type { OpeningBalancePaymentInput } from "../../profiles/types";
+import {
+  recordSupplierOpeningBalancePayment,
+  updateSupplier,
+} from "../services/supplier.service";
 import { useSupplierProducts } from "../hooks/useSupplierProducts";
 import { ProductMultiSelect } from "./ProductMultiSelect";
 import type {
   HubKey,
   PaymentTerms,
   Supplier,
-  TaxStatus,
   UpdateSupplierInput,
 } from "../types";
 import { formatRs } from "../utils";
@@ -39,7 +42,6 @@ function toInput(supplier: Supplier): UpdateSupplierInput {
     phone: supplier.phone,
     email: supplier.email,
     hub: supplier.hubKey,
-    taxStatus: supplier.taxStatus,
     address: supplier.address,
     ntn: supplier.ntn,
     paymentTerms: supplier.paymentTerms,
@@ -73,6 +75,7 @@ function SelectShell({ children }: { children: ReactNode }) {
 
 export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierDialogProps) {
   const [form, setForm] = useState<UpdateSupplierInput>(() => toInput(supplier));
+  const [paymentTarget, setPaymentTarget] = useState(supplier);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
@@ -90,6 +93,9 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
     return form.productIds.filter((id) => catalogIds.has(id));
   }, [catalogIds, form.productIds, products.length]);
   const staleProductCount = form.productIds.length - selectedProductIds.length;
+  const legacyMissingEmail = !supplier.email.trim();
+  const legacyMissingProducts =
+    !Array.isArray(supplier.productIds) || supplier.productIds.length === 0;
 
   function update<K extends keyof UpdateSupplierInput>(key: K, value: UpdateSupplierInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -124,8 +130,17 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
       setError("Warehouse address is required");
       return;
     }
-    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    if (!form.email.trim()) {
+      if (!legacyMissingEmail) {
+        setError("Email address is required");
+        return;
+      }
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setError("Enter a valid email address");
+      return;
+    }
+    if (selectedProductIds.length === 0 && !legacyMissingProducts) {
+      setError("Select at least one supplied product");
       return;
     }
     if (!form.paymentTerms) {
@@ -154,6 +169,12 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
       );
       setSaving(false);
     }
+  }
+
+  async function handleOpeningBalancePayment(input: OpeningBalancePaymentInput) {
+    const updated = await recordSupplierOpeningBalancePayment(supplier.id, input);
+    setPaymentTarget(updated);
+    onSaved(updated);
   }
 
   return (
@@ -209,11 +230,13 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
                 onChange={(event) => update("phone", event.target.value)}
               />
             </Field>
-            <Field label="Dispatch Email">
+            <Field label={legacyMissingEmail ? "Dispatch Email" : "Dispatch Email *"}>
               <input
                 className={INPUT_CLASS}
                 value={form.email}
                 onChange={(event) => update("email", event.target.value)}
+                required={!legacyMissingEmail}
+                type="email"
               />
             </Field>
             <Field label="Primary Supply Hub">
@@ -225,21 +248,6 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
                 >
                   {HUB_OPTIONS.map((option) => (
                     <option key={option.value || "none"} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </SelectShell>
-            </Field>
-            <Field label="FBR Tax Status">
-              <SelectShell>
-                <select
-                  className={SELECT_CLASS}
-                  value={form.taxStatus}
-                  onChange={(event) => update("taxStatus", event.target.value as TaxStatus)}
-                >
-                  {TAX_STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
@@ -307,7 +315,7 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
               </Field>
             </div>
             <div className="sm:col-span-2">
-              <Field label="Supplied Products">
+              <Field label={legacyMissingProducts ? "Supplied Products" : "Supplied Products *"}>
                 <div className="flex flex-col gap-1">
                   <ProductMultiSelect
                     selectedIds={selectedProductIds}                    onChange={handleProductIdsChange}                    products={products}
@@ -325,6 +333,14 @@ export function EditSupplierDialog({ supplier, onClose, onSaved }: EditSupplierD
               </Field>
             </div>
           </section>
+
+          <OpeningBalancePaymentSection
+            openingBalance={paymentTarget.openingBalance}
+            openingBalancePaid={paymentTarget.openingBalancePaid}
+            remainingOpeningBalance={paymentTarget.remainingOpeningBalance}
+            payments={paymentTarget.openingBalancePayments}
+            onSubmit={handleOpeningBalancePayment}
+          />
 
           {error ? (
             <div className="flex items-center gap-2 rounded-lg border border-error/20 bg-error-container/50 px-3 py-2 font-body-dense text-body-dense text-error">

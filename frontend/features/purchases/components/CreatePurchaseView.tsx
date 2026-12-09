@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "../../../app/products/types";
 import { normalizeUnit } from "../../../app/lib/units";
 import type { Supplier } from "../../suppliers/types";
-import { DEFAULT_TAX_RATE } from "../constants";
 import { usePurchaseLookups } from "../hooks/usePurchaseLookups";
 import {
   createPurchase,
@@ -23,7 +22,6 @@ import {
   purchaseBasePrice,
   purchaseSupplierToSupplier,
   purchaseUnitPrice,
-  taxRateFromBracket,
   toIsoDate,
 } from "../utils";
 import { CreatePurchaseHeader } from "./CreatePurchaseHeader";
@@ -49,7 +47,6 @@ function createRow(): PurchaseLineItem {
     basePrice: 0,
     unitPrice: 0,
     discount: 0,
-    taxRate: DEFAULT_TAX_RATE,
   };
 }
 
@@ -89,8 +86,9 @@ export function CreatePurchaseView() {
   const editId = searchParams.get("edit");
   const supplierIdParam = searchParams.get("supplierId");
   const productIdParam = searchParams.get("product");
-    const stockParam = searchParams.get("stock");
+  const stockParam = searchParams.get("stock");
   const lowStockParam = searchParams.get("lowStock");
+  const quantityParam = searchParams.get("quantity");
   const { suppliers, products, suppliersLoading, productsLoading, error: lookupError } =
     usePurchaseLookups();
 
@@ -226,7 +224,6 @@ export function CreatePurchaseView() {
               basePrice: item.basePrice,
               unitPrice: item.unitPrice,
               discount: item.discount || 0,
-              taxRate: item.taxRate,
             };
           })
         );
@@ -267,20 +264,26 @@ export function CreatePurchaseView() {
     return suppliers.find((supplier) => supplier.id === selectedSupplier.id) || selectedSupplier;
   }, [selectedSupplier, suppliers]);
 
-  // Arriving from a dashboard low-stock alert preloads that product into the
-  // first line. Unit price stays at 0 in the form; totals and the saved record
-  // still use the authoritative product purchase price.
+  // Arriving from a dashboard or notification stock alert preloads that product
+  // into the first line. Unit price stays at 0 in the form; totals and the saved
+  // record still use the authoritative product purchase price.
   useEffect(() => {
     if (editId || !productIdParam || lowStockPrefillRef.current || products.length === 0) return;
 
     const product = products.find((candidate) => candidate._id === productIdParam);
     if (!product) return;
 
-        const parsedStock = Number(stockParam);
+    const parsedStock = Number(stockParam);
     const stock =
       stockParam !== null && Number.isFinite(parsedStock)
         ? Math.max(parsedStock, 0)
         : availableStock(product);
+
+    const parsedQuantity = Number(quantityParam);
+    const suggestedQuantity =
+      quantityParam !== null && Number.isFinite(parsedQuantity)
+        ? Math.max(Math.trunc(parsedQuantity), 0)
+        : 0;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -294,14 +297,13 @@ export function CreatePurchaseView() {
           productId: product._id,
           name: product.title,
           sku: product.sku,
-          quantity: first.quantity || 0,
+          quantity: first.quantity || suggestedQuantity,
           availableStock: stock,
           lowStock: lowStockParam === "1",
           basePrice: purchaseBasePrice(product),
           priceBasis: "catalog",
           unitPrice: purchaseUnitPrice(product, normalizeUnit(product.uom) || "Carton"),
           unit: normalizeUnit(product.uom) || "Carton",
-          taxRate: taxRateFromBracket(product.taxBracket),
         };
         return [prefilled, ...current.slice(1)];
       });
@@ -311,7 +313,15 @@ export function CreatePurchaseView() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [editId, productIdParam, stockParam, lowStockParam, products, activeSupplier]);
+  }, [
+    editId,
+    productIdParam,
+    stockParam,
+    lowStockParam,
+    quantityParam,
+    products,
+    activeSupplier,
+  ]);
 
   // Supplier prefill is separate from the line-item values above. Suppliers and
   // products load in parallel, so waiting for both here avoids a race where the
@@ -410,7 +420,6 @@ export function CreatePurchaseView() {
       row.priceBasis = "catalog";
       row.unitPrice = purchaseUnitPrice(product, unit);
       row.unit = unit;
-      row.taxRate = taxRateFromBracket(product.taxBracket);
     }
     setItems((current) => [...current, row]);
   }
@@ -424,7 +433,6 @@ export function CreatePurchaseView() {
       quantity: 0,
       lowStock: false,
       unit: normalizeUnit(product.uom) || "Carton",
-      taxRate: taxRateFromBracket(product.taxBracket),
     });
   }
 
@@ -478,7 +486,6 @@ export function CreatePurchaseView() {
             unitPrice: 0,
             unit: "Carton",
             priceBasis: "manual",
-            taxRate: DEFAULT_TAX_RATE,
           };
         }
 
@@ -588,7 +595,6 @@ export function CreatePurchaseView() {
           basePrice: item.basePrice ?? 0,
           unitPrice: item.unitPrice,
           discount: item.discount,
-          taxRate: item.taxRate,
         })),
       };
 

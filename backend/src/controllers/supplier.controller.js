@@ -1,8 +1,22 @@
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
+const Purchase = require("../models/Purchase");
 const Supplier = require("../models/Supplier");
 const { tenantFilter, findOwned } = require("../utils/tenant");
 const { resolveActorName } = require("../utils/actor");
+const {
+  recordOpeningBalancePayment,
+  OpeningBalancePaymentValidationError,
+  OpeningBalancePaymentConflictError,
+  OpeningBalancePaymentNotFoundError,
+} = require("../utils/opening-balance-payments");
+const { publishAlertsChanged } = require("../services/alert-events.service");
+const {
+  executeIdempotentCreate,
+  IdempotencyConflictError,
+  IdempotencyValidationError,
+  requireIdempotencyKeyIfNeeded,
+} = require("../utils/api-idempotency");
 
 function isTenantEnforced(req) {
   return req.tenantEnforced === true && Boolean(req.auth?.businessId);
@@ -20,13 +34,34 @@ async function findOwnedSupplier(id, req) {
 
 const HUBS = {
   karachi: {
-    label: "Karachi (SITE / Korangi Hub)",
+    label: "Karachi",
     region: "Karachi",
   },
+  tandoallahyar: {
+    label: "Tando Allahyar",
+    region: "Hyderabad & Sindh",
+  },
+  hyderabad: {
+    label: "Hyderabad",
+    region: "Hyderabad & Sindh",
+  },
+  rawalpindi: {
+    label: "Rawalpindi",
+    region: "Rawalpindi & KPK",
+  },
   lahore: {
-    label: "Lahore (Shah Alam / Badami Bagh)",
+    label: "Lahore",
     region: "Lahore",
   },
+  quetta: {
+    label: "Quetta",
+    region: "Balochistan",
+  },
+  kashmir: {
+    label: "Kashmir",
+    region: "Kashmir",
+  },
+  // Legacy accepted values (kept for existing records; UI no longer offers them)
   faisalabad: {
     label: "Faisalabad Central",
     region: "Faisalabad & Multan",
@@ -34,10 +69,6 @@ const HUBS = {
   multan: {
     label: "Multan Industrial",
     region: "Faisalabad & Multan",
-  },
-  rawalpindi: {
-    label: "Rawalpindi Grain Market",
-    region: "Rawalpindi & KPK",
   },
 };
 
@@ -49,7 +80,6 @@ const PAYMENT_TERMS = {
   advance: "Advance",
 };
 
-const TAX_STATUSES = ["standard", "exempt", "non-filer"];
 const GRACE_DAYS = [0, 5, 10, 15];
 
 class ValidationError extends Error {
@@ -99,14 +129,30 @@ async function generateSupplierCode(req) {
   return `S-${highest + 1}`;
 }
 
-async function normalizeSupplierProducts(value, existingIds = [], req = null) {
-  if (value === undefined || value === null) return [];
+async function normalizeSupplierProducts(
+  value,
+  existingIds = [],
+  req = null,
+  options = {}
+) {
+  const requireAtLeastOne = options.requireAtLeastOne === true;
+  if (value === undefined || value === null) {
+    if (requireAtLeastOne) {
+      throw new ValidationError("Select at least one supplied product");
+    }
+    return [];
+  }
   if (!Array.isArray(value)) {
     throw new ValidationError("Product selection must be a list");
   }
 
   const ids = Array.from(new Set(value.map(cleanString).filter(Boolean)));
-  if (ids.length === 0) return [];
+  if (ids.length === 0) {
+    if (requireAtLeastOne) {
+      throw new ValidationError("Select at least one supplied product");
+    }
+    return [];
+  }
 
   if (ids.some((id) => !mongoose.isValidObjectId(id))) {
     throw new ValidationError("One or more selected products are invalid");
@@ -128,7 +174,11 @@ async function normalizeSupplierProducts(value, existingIds = [], req = null) {
 
   // Product IDs already saved on a supplier can outlive catalog products. Prune
   // those stale links during an edit instead of blocking unrelated changes.
-  return ids.filter((id) => foundById.has(id));
+  const normalized = ids.filter((id) => foundById.has(id));
+  if (requireAtLeastOne && normalized.length === 0) {
+    throw new ValidationError("Select at least one supplied product");
+  }
+  return normalized;
 }
 
 async function buildSupplierChanges(body, options = {}, req = null) {
@@ -150,11 +200,14 @@ async function buildSupplierChanges(body, options = {}, req = null) {
   const hubKey = cleanString(body.hub);
   if (hubKey && !HUBS[hubKey]) throw new ValidationError("Invalid distribution hub");
 
-  const taxStatus = cleanString(body.taxStatus) || "standard";
-  if (!TAX_STATUSES.includes(taxStatus)) throw new ValidationError("Invalid tax status");
-
   const email = cleanString(body.email);
-  if (email && !isValidEmail(email)) throw new ValidationError("Enter a valid email address");
+  if (!email) {
+    if (!options.allowLegacyMissingEmail) {
+      throw new ValidationError("Email address is required");
+    }
+  } else if (!isValidEmail(email)) {
+    throw new ValidationError("Enter a valid email address");
+  }
 
   const openingBalance = toNumber(body.openingBalance);
   if (openingBalance < 0) throw new ValidationError("Opening balance cannot be negative");
@@ -171,7 +224,8 @@ async function buildSupplierChanges(body, options = {}, req = null) {
   const productIds = await normalizeSupplierProducts(
     body.productIds,
     options.existingProductIds || [],
-    req
+    req,
+    { requireAtLeastOne: !options.allowLegacyMissingProducts }
   );
 
   const hub = HUBS[hubKey] || { label: "", region: "" };
@@ -184,7 +238,6 @@ async function buildSupplierChanges(body, options = {}, req = null) {
     email,
     hub: hub.label,
     region: hub.region,
-    taxStatus,
     address,
     ntn: cleanString(body.ntn),
     paymentTerms,
@@ -197,13 +250,19 @@ async function buildSupplierChanges(body, options = {}, req = null) {
     outstanding,
     payableNote: outstanding > 0 ? PAYMENT_TERMS[paymentTerms] : "Cleared / Nil",
     payableTone: outstanding > 0 ? "danger" : "success",
-    createdBy: resolveActorName(req),
+    createdBy: req?.auth?.source === "n8n-service" ? "n8n-service" : resolveActorName(req),
   };
 }
 
 function handleControllerError(error, res, next) {
-  if (error instanceof ValidationError) {
+  if (error instanceof ValidationError || error instanceof OpeningBalancePaymentValidationError || error instanceof IdempotencyValidationError) {
     return res.status(400).json({ message: error.message });
+  }
+  if (error instanceof OpeningBalancePaymentConflictError || error instanceof IdempotencyConflictError) {
+    return res.status(error.statusCode || 409).json({ message: error.message, code: error.code });
+  }
+  if (error instanceof OpeningBalancePaymentNotFoundError) {
+    return res.status(404).json({ message: error.message });
   }
   return next(error);
 }
@@ -271,28 +330,73 @@ async function getSupplierByCode(req, res, next) {
   }
 }
 
+function supplierIdempotencyPayload(changes) {
+  return {
+    name: changes.name,
+    contactPerson: changes.contactPerson,
+    phone: changes.phone,
+    email: changes.email,
+    hub: changes.hub,
+    address: changes.address,
+    ntn: changes.ntn,
+    paymentTerms: changes.paymentTerms,
+    openingBalance: changes.openingBalance,
+    graceDays: changes.graceDays,
+    notes: changes.notes,
+    productIds: Array.isArray(changes.productIds) ? [...changes.productIds].sort() : [],
+  };
+}
+
 async function createSupplier(req, res, next) {
   try {
+    requireIdempotencyKeyIfNeeded(req);
     const changes = await buildSupplierChanges(req.body || {}, {}, req);
-    let supplier;
+    const requestPayload = supplierIdempotencyPayload(changes);
 
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      try {
-        supplier = await Supplier.create({
-          supplierCode: await generateSupplierCode(req),
-          ...changes,
-          ...(isTenantEnforced(req)
-            ? { businessId: req.auth.businessId, createdByUserId: req.auth.id }
-            : {}),
-        });
-        break;
-      } catch (error) {
-        if (error?.code === 11000 && attempt < 4) continue;
-        throw error;
-      }
-    }
+    return await executeIdempotentCreate({
+      req,
+      res,
+      scope: "supplier-create",
+      requestPayload,
+      Model: Supplier,
+      buildSuccessResponse: async (supplier) => ({
+        message: "Supplier created",
+        supplier,
+      }),
+      createResource: async (resourceId) => {
+        let supplier;
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          try {
+            supplier = await Supplier.create({
+              ...(resourceId ? { _id: resourceId } : {}),
+              supplierCode: await generateSupplierCode(req),
+              ...changes,
+              ...(isTenantEnforced(req)
+                ? {
+                    businessId: req.auth.businessId,
+                    createdByUserId: req.auth.id || null,
+                  }
+                : { createdByUserId: null }),
+            });
+            break;
+          } catch (error) {
+            if (error?.code === 11000) {
+              if (resourceId) {
+                const existingById = await Supplier.findOne(
+                  scopedFilter(req, { _id: resourceId })
+                );
+                if (existingById) throw error;
+              }
+              if (attempt < 4) continue;
+            }
+            throw error;
+          }
+        }
 
-    return res.status(201).json({ message: "Supplier created", supplier });
+        publishAlertsChanged(req, "supplier-created");
+        return supplier;
+      },
+    });
   } catch (error) {
     return handleControllerError(error, res, next);
   }
@@ -326,9 +430,12 @@ async function updateSupplier(req, res, next) {
       createdBy: existing.createdBy,
     };
 
+    const existingProductIds = Array.isArray(existing.productIds) ? existing.productIds : [];
+    const allowLegacyMissingEmail = !cleanString(existing.email);
+    const allowLegacyMissingProducts = existingProductIds.length === 0;
     const changes = await buildSupplierChanges(
       merged,
-      { existingProductIds: Array.isArray(existing.productIds) ? existing.productIds : [] },
+      { existingProductIds, allowLegacyMissingEmail, allowLegacyMissingProducts },
       req
     );
     delete changes.status;
@@ -344,7 +451,55 @@ async function updateSupplier(req, res, next) {
       runValidators: true,
     });
 
+    publishAlertsChanged(req, "supplier-updated");
     return res.status(200).json({ message: "Supplier updated", supplier });
+  } catch (error) {
+    return handleControllerError(error, res, next);
+  }
+}
+
+async function recordSupplierOpeningBalancePayment(req, res, next) {
+  try {
+    const id = req.params.id;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Supplier not found" });
+    }
+
+    const supplier = await recordOpeningBalancePayment({
+      Model: Supplier,
+      type: "supplier",
+      req,
+      id,
+    });
+    publishAlertsChanged(req, "supplier-opening-payment");
+    return res.status(200).json({
+      message: "Opening balance payment recorded",
+      supplier,
+    });
+  } catch (error) {
+    return handleControllerError(error, res, next);
+  }
+}
+
+async function reverseSupplierOpeningBalancePayment(req, res, next) {
+  try {
+    const id = req.params.id;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Supplier not found" });
+    }
+
+    const supplier = await recordOpeningBalancePayment({
+      Model: Supplier,
+      type: "supplier",
+      req,
+      id,
+      paymentId: req.params.paymentId,
+    });
+    publishAlertsChanged(req, "supplier-opening-payment-reversed");
+    return res.status(200).json({
+      message: "Opening balance payment reversed",
+      supplier,
+    });
   } catch (error) {
     return handleControllerError(error, res, next);
   }
@@ -357,11 +512,33 @@ async function deleteSupplier(req, res, next) {
       return res.status(404).json({ message: "Supplier not found" });
     }
 
-    const supplier = await Supplier.findOneAndDelete(scopedFilter(req, { _id: id }));
+    const hasHistory = await Purchase.exists(
+      scopedFilter(req, { "supplier.id": String(id) })
+    );
+    if (hasHistory) {
+      return res.status(409).json({
+        message: "Supplier has purchase/payment history and cannot be deleted",
+      });
+    }
+
+    const supplier = await Supplier.findOne(scopedFilter(req, { _id: id }))
+      .select("openingBalance")
+      .lean();
     if (!supplier) {
       return res.status(404).json({ message: "Supplier not found" });
     }
+    if (Number(supplier.openingBalance) > 0) {
+      return res.status(409).json({
+        message: "Supplier has an opening balance and cannot be deleted",
+      });
+    }
 
+    const deleted = await Supplier.findOneAndDelete(scopedFilter(req, { _id: id }));
+    if (!deleted) {
+      return res.status(404).json({ message: "Supplier not found" });
+    }
+
+    publishAlertsChanged(req, "supplier-deleted");
     return res.status(200).json({ message: "Supplier deleted" });
   } catch (error) {
     return next(error);
@@ -375,5 +552,7 @@ module.exports = {
   getSupplierByCode,
   createSupplier,
   updateSupplier,
+  recordSupplierOpeningBalancePayment,
+  reverseSupplierOpeningBalancePayment,
   deleteSupplier,
 };

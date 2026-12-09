@@ -5,6 +5,7 @@ import type {
   CustomerSort,
   CustomerStatus,
   CustomerType,
+  PaymentTerms,
 } from "./types";
 
 export const ROUTE_OPTIONS: Array<{ value: CustomerRoute; label: string }> = [
@@ -38,15 +39,13 @@ export const TYPE_FILTER_OPTIONS = [
 ];
 
 export const CITY_OPTIONS: Array<{ value: City; label: string }> = [
-  { value: "Lahore", label: "Lahore (Central Punjab Hub)" },
-  { value: "Karachi", label: "Karachi (Sindh Port Operations)" },
-  { value: "Rawalpindi", label: "Rawalpindi / Islamabad (Capital Territory)" },
-  { value: "Faisalabad", label: "Faisalabad (Textile Grid)" },
-  { value: "Multan", label: "Multan (South Punjab Zone)" },
-  { value: "Peshawar", label: "Peshawar (KP Northern Hub)" },
-  { value: "Quetta", label: "Quetta (Balochistan Distribution)" },
-  { value: "Gujranwala", label: "Gujranwala (Industrial Belt)" },
-  { value: "Sialkot", label: "Sialkot (Export Processing)" },
+  { value: "Karachi", label: "Karachi" },
+  { value: "Tando Allahyar", label: "Tando Allahyar" },
+  { value: "Hyderabad", label: "Hyderabad" },
+  { value: "Rawalpindi", label: "Rawalpindi" },
+  { value: "Lahore", label: "Lahore" },
+  { value: "Quetta", label: "Quetta" },
+  { value: "Kashmir", label: "Kashmir" },
 ];
 
 export const STATUS_OPTIONS: Array<{ value: CustomerStatus; label: string }> = [
@@ -58,6 +57,15 @@ export const STATUS_OPTIONS: Array<{ value: CustomerStatus; label: string }> = [
 export const STATUS_FILTER_OPTIONS = [
   { value: "all", label: "All Statuses" },
   ...STATUS_OPTIONS,
+];
+
+export const PAYMENT_TERMS_OPTIONS: Array<{ value: PaymentTerms | "custom"; label: string }> = [
+  { value: "cod", label: "Cash on Delivery (COD)" },
+  { value: "7days", label: "7 Days" },
+  { value: "15days", label: "15 Days" },
+  { value: "30days", label: "30 Days" },
+  { value: "45days", label: "45 Days" },
+  { value: "custom", label: "Custom" },
 ];
 
 export const BALANCE_TABS: Array<{ value: BalanceFilter; label: string }> = [

@@ -29,6 +29,8 @@ const testDefaults = {
   RATE_LIMIT_REFRESH_LIMIT: "1000",
   RATE_LIMIT_FORGOT_PASSWORD_LIMIT: "1000",
   RATE_LIMIT_INVITE_VALIDATE_LIMIT: "1000",
+  RATE_LIMIT_AI_ASSISTANT_LIMIT: "1000",
+  RATE_LIMIT_AI_ASSISTANT_WINDOW: "15m",
 };
 
 for (const [key, value] of Object.entries(testDefaults)) {

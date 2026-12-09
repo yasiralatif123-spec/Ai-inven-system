@@ -3,6 +3,7 @@ const {
   enforceTenantAuth,
   requireRoleWhenEnforced,
 } = require("../middlewares/enforcement.middleware");
+const { enforceTenantAuthOrN8n } = require("../middlewares/n8n-auth.middleware");
 const {
   getNextPurchaseCode,
   getPurchases,
@@ -19,17 +20,15 @@ const {
 const router = express.Router();
 const sensitive = requireRoleWhenEnforced("owner", "admin");
 
-router.use(enforceTenantAuth);
-
-router.get("/next-code", getNextPurchaseCode);
-router.get("/", getPurchases);
-router.get("/number/:purchaseNumber", getPurchaseByNumber);
-router.get("/:id", getPurchaseById);
-router.post("/", sensitive, createPurchase);
-router.put("/:id", sensitive, updatePurchase);
-router.patch("/:id/status", sensitive, updatePurchaseStatus);
-router.post("/:id/receive", sensitive, receivePurchase);
-router.post("/:id/payment", sensitive, recordPurchasePayment);
-router.delete("/:id", sensitive, deletePurchase);
+router.get("/next-code", enforceTenantAuth, getNextPurchaseCode);
+router.get("/", enforceTenantAuthOrN8n, getPurchases);
+router.get("/number/:purchaseNumber", enforceTenantAuth, getPurchaseByNumber);
+router.get("/:id", enforceTenantAuth, getPurchaseById);
+router.post("/", enforceTenantAuth, sensitive, createPurchase);
+router.put("/:id", enforceTenantAuth, sensitive, updatePurchase);
+router.patch("/:id/status", enforceTenantAuth, sensitive, updatePurchaseStatus);
+router.post("/:id/receive", enforceTenantAuth, sensitive, receivePurchase);
+router.post("/:id/payment", enforceTenantAuth, sensitive, recordPurchasePayment);
+router.delete("/:id", enforceTenantAuth, sensitive, deletePurchase);
 
 module.exports = router;
