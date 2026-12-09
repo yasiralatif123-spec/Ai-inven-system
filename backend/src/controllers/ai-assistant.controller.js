@@ -1,4 +1,4 @@
-const { sendChatToWebhook, AiAssistantServiceError } = require("../services/ai-assistant.service");
+﻿const { sendChatToWebhook, AiAssistantServiceError } = require("../services/ai-assistant.service");
 
 async function chatWithAssistant(req, res, next) {
   try {
@@ -6,10 +6,11 @@ async function chatWithAssistant(req, res, next) {
       return res.status(401).json({ message: "Authentication required" });
     }
 
-    const { message, history } = req.body || {};
+    const { message, history, submission } = req.body || {};
     const result = await sendChatToWebhook({
       message,
       history,
+      submission,
       auth: req.auth,
       user: req.user,
     });

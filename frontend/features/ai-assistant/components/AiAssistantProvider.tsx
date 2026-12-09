@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   createContext,
@@ -12,22 +12,35 @@ import {
 } from "react";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { sendAssistantMessage } from "../services/ai-assistant.service";
-import type { AiAssistantMessage } from "../types";
+import type {
+  AiAssistantFormSubmission,
+  AiAssistantMessage,
+  AiAssistantUi,
+  ProductFormSubmissionValues,
+} from "../types";
+import { buildSubmissionMessage } from "../utils/product-form";
 
 type AiAssistantChatContextValue = {
   messages: AiAssistantMessage[];
   sending: boolean;
   error: string | null;
+  submittingFormId: string | null;
+  sessionKey: string;
   sendMessage: (content: string) => Promise<void>;
+  submitProductForm: (formId: string, values: ProductFormSubmissionValues) => Promise<void>;
   clearError: () => void;
 };
 
-function createMessage(role: AiAssistantMessage["role"], content: string): AiAssistantMessage {
+function createMessage(
+  role: AiAssistantMessage["role"],
+  content: string,
+  ui?: AiAssistantUi
+): AiAssistantMessage {
   const id =
     typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  return { id, role, content, createdAt: new Date().toISOString() };
+  return { id, role, content, createdAt: new Date().toISOString(), ...(ui ? { ui } : {}) };
 }
 
 function createInitialMessages(): AiAssistantMessage[] {
@@ -36,7 +49,7 @@ function createInitialMessages(): AiAssistantMessage[] {
       id: "assistant-initial-greeting",
       role: "assistant",
       content:
-        "Hi! I can help with sales summaries and business questions. Try: “What were total sales this month?”",
+        "Hi! I can help with sales summaries and business questions. Try: \"What were total sales this month?\"",
       createdAt: "1970-01-01T00:00:00.000Z",
     },
   ];
@@ -51,11 +64,14 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<AiAssistantMessage[]>(() => createInitialMessages());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [, setFormDrafts] = useState<Record<string, ProductFormSubmissionValues | undefined>>({});
+  const [submittingFormId, setSubmittingFormId] = useState<string | null>(null);
 
   const messagesRef = useRef<AiAssistantMessage[]>(messages);
   const sendingRef = useRef(false);
   const requestIdRef = useRef(0);
   const activeUserIdRef = useRef<string | null>(userId);
+  const submittingFormIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -66,9 +82,12 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
     activeUserIdRef.current = userId;
     requestIdRef.current += 1;
     sendingRef.current = false;
+    submittingFormIdsRef.current.clear();
     setMessages(createInitialMessages());
     setSending(false);
     setError(null);
+    setFormDrafts({});
+    setSubmittingFormId(null);
   }, [userId]);
 
   const sendMessage = useCallback(async (content: string) => {
@@ -90,7 +109,7 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
       const response = await sendAssistantMessage({ message: trimmed, history });
       if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return;
       const reply = response.reply?.trim() || "I could not generate a response.";
-      setMessages((prev) => [...prev, createMessage("assistant", reply)]);
+      setMessages((prev) => [...prev, createMessage("assistant", reply, response.ui)]);
     } catch (err) {
       if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return;
       const message = err instanceof Error ? err.message : "Failed to send message";
@@ -107,11 +126,72 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const submitProductForm = useCallback(async (formId: string, values: ProductFormSubmissionValues) => {
+    if (!formId || sendingRef.current || submittingFormIdsRef.current.has(formId)) return;
+
+    const submission: AiAssistantFormSubmission = {
+      formId,
+      type: "product_form",
+      values,
+    };
+
+    const message = buildSubmissionMessage(values);
+    const requestId = ++requestIdRef.current;
+    const requestUserId = activeUserIdRef.current;
+
+    const userMessage = createMessage("user", message);
+    const history = messagesRef.current.slice(-12).map((m) => ({ role: m.role, content: m.content }));
+
+    sendingRef.current = true;
+    submittingFormIdsRef.current.add(formId);
+    setSubmittingFormId(formId);
+    setFormDrafts((prev) => ({ ...prev, [formId]: values }));
+    setMessages((prev) => [...prev, userMessage]);
+    setSending(true);
+    setError(null);
+
+    try {
+      const response = await sendAssistantMessage({ message, history, submission });
+      if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return;
+      const reply = response.reply?.trim() || "I could not generate a response.";
+      setMessages((prev) => [...prev, createMessage("assistant", reply, response.ui)]);
+    } catch (err) {
+      if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return;
+      const messageText = err instanceof Error ? err.message : "Failed to submit product form";
+      setError(messageText);
+      setFormDrafts((prev) => {
+        const next = { ...prev };
+        delete next[formId];
+        return next;
+      });
+      submittingFormIdsRef.current.delete(formId);
+      setMessages((prev) => [
+        ...prev,
+        createMessage("assistant", `Sorry, I couldn't complete that request. ${messageText}`),
+      ]);
+    } finally {
+      if (requestId === requestIdRef.current && requestUserId === activeUserIdRef.current) {
+        sendingRef.current = false;
+        setSending(false);
+        setSubmittingFormId((current) => (current === formId ? null : current));
+      }
+    }
+  }, []);
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<AiAssistantChatContextValue>(
-    () => ({ messages, sending, error, sendMessage, clearError }),
-    [messages, sending, error, sendMessage, clearError]
+    () => ({
+      messages,
+      sending,
+      error,
+      submittingFormId,
+      sessionKey: userId ?? "anon",
+      sendMessage,
+      submitProductForm,
+      clearError,
+    }),
+    [messages, sending, error, submittingFormId, userId, sendMessage, submitProductForm, clearError]
   );
 
   return <AiAssistantChatContext.Provider value={value}>{children}</AiAssistantChatContext.Provider>;
@@ -124,3 +204,8 @@ export function useAiAssistantChatContext() {
   }
   return context;
 }
+
+
+
+
+

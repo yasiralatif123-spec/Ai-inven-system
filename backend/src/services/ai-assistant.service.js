@@ -1,8 +1,9 @@
-const { randomUUID } = require("crypto");
+﻿const { randomUUID } = require("crypto");
 
 const DEFAULT_TIMEOUT_MS = 60000;
 const MAX_TIMEOUT_MS = 120000;
 const MAX_REPLY_LENGTH = 20000;
+const MAX_BRAND_OPTIONS = 100;
 
 class AiAssistantServiceError extends Error {
   constructor(message, statusCode = 502) {
@@ -71,8 +72,34 @@ function normalizeHistory(history) {
     .filter((item) => item.content.length > 0);
 }
 
-function buildPayload({ message, history, auth, user }) {
+function sanitizeSubmission(submission) {
+  if (!submission || typeof submission !== "object" || Array.isArray(submission)) return undefined;
+  if (submission.type !== "product_form") return undefined;
+  if (typeof submission.formId !== "string" || !submission.formId.trim()) return undefined;
+  const values = submission.values;
+  if (!values || typeof values !== "object" || Array.isArray(values)) return undefined;
+
+  const allowedKeys = new Set([
+    "title", "sku", "barcode", "category", "brand", "brandId", "priceUnit",
+    "purchasePrice", "wholesalePrice", "retailPrice", "uom", "reorderThreshold",
+    "warehouse", "rackBay", "expiryDate", "description", "openingStock", "catalogStatus",
+  ]);
+  const safeValues = {};
+  for (const [key, val] of Object.entries(values)) {
+    if (!allowedKeys.has(key)) continue;
+    if (typeof val === "string") safeValues[key] = val.slice(0, 2000);
+    else if (typeof val === "number" && Number.isFinite(val)) safeValues[key] = val;
+  }
+  if (Object.keys(safeValues).length === 0) return undefined;
   return {
+    formId: submission.formId.slice(0, 100),
+    type: "product_form",
+    values: safeValues,
+  };
+}
+
+function buildPayload({ message, history, auth, user, submission }) {
+  const payload = {
     message,
     history: normalizeHistory(history),
     context: {
@@ -85,6 +112,9 @@ function buildPayload({ message, history, auth, user }) {
       timestamp: new Date().toISOString(),
     },
   };
+  const safeSubmission = sanitizeSubmission(submission);
+  if (safeSubmission) payload.submission = safeSubmission;
+  return payload;
 }
 
 async function readJsonResponse(response) {
@@ -123,6 +153,50 @@ function extractReply(payload) {
     if (typeof value === "string") return value;
   }
   return null;
+}
+
+function sanitizeUi(ui) {
+  if (!ui || typeof ui !== "object" || Array.isArray(ui)) return undefined;
+  if (ui.type !== "product_form") return undefined;
+  if (typeof ui.formId !== "string") return undefined;
+  const formId = ui.formId.trim().slice(0, 100);
+  if (!formId) return undefined;
+
+  const brandOptionsRaw = Array.isArray(ui.brandOptions) ? ui.brandOptions.slice(0, MAX_BRAND_OPTIONS) : [];
+  const brandOptions = [];
+  for (const option of brandOptionsRaw) {
+    if (!option || typeof option !== "object" || Array.isArray(option)) continue;
+    const id = typeof option.id === "string" ? option.id.trim().slice(0, 40) : "";
+    const name = typeof option.name === "string" ? option.name.trim().slice(0, 120) : "";
+    if (!id || !name) continue;
+    brandOptions.push({ id, name });
+  }
+
+  const initialValues = {};
+  if (ui.initialValues && typeof ui.initialValues === "object" && !Array.isArray(ui.initialValues)) {
+    const allowed = new Set([
+      "title", "sku", "barcode", "category", "brand", "priceUnit",
+      "purchasePrice", "wholesalePrice", "retailPrice", "uom", "reorderThreshold",
+      "warehouse", "rackBay", "expiryDate", "description", "openingStock", "catalogStatus",
+    ]);
+    for (const [key, val] of Object.entries(ui.initialValues)) {
+      if (!allowed.has(key)) continue;
+      if (key === "catalogStatus") {
+        if (val === "active") initialValues.catalogStatus = "active";
+        continue;
+      }
+      if (key === "priceUnit" || key === "uom") {
+        if (val === "Piece" || val === "Box" || val === "Carton") initialValues[key] = val;
+        continue;
+      }
+      if (typeof val === "string") initialValues[key] = val.slice(0, 2000);
+      else if (typeof val === "number" && Number.isFinite(val)) initialValues[key] = val;
+    }
+  }
+
+  const result = { type: "product_form", formId, brandOptions };
+  if (Object.keys(initialValues).length > 0) result.initialValues = initialValues;
+  return result;
 }
 
 function normalizeAssistantResponse(data) {
@@ -167,7 +241,8 @@ function normalizeAssistantResponse(data) {
         }))
     : [];
 
-  return { reply, toolsUsed };
+  const ui = sanitizeUi(payload.ui);
+  return ui ? { reply, toolsUsed, ui } : { reply, toolsUsed };
 }
 
 function logWebhookEvent(level, event) {
@@ -175,9 +250,9 @@ function logWebhookEvent(level, event) {
   logger("[ai-assistant]", event);
 }
 
-async function sendChatToWebhook({ message, history, auth, user }) {
+async function sendChatToWebhook({ message, history, submission, auth, user }) {
   const webhookUrl = resolveWebhookUrl();
-  const payload = buildPayload({ message, history, auth, user });
+  const payload = buildPayload({ message, history, auth, user, submission });
   const timeoutMs = getTimeoutMs();
   const requestId = payload?.metadata?.requestId;
   const startedAt = Date.now();

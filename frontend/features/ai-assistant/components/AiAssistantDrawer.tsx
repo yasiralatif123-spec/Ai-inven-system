@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   useEffect,
@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { useAiAssistantChat } from "../hooks/useAiAssistantChat";
+import { ProductFormCard } from "./ProductFormCard";
 
 type AiAssistantDrawerProps = {
   open: boolean;
@@ -18,7 +19,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const { messages, sending, error, sendMessage, clearError } = useAiAssistantChat();
+  const { messages, sending, error, submittingFormId, sendMessage, submitProductForm, clearError } =
+    useAiAssistantChat();
 
   useEffect(() => {
     if (!open) return;
@@ -101,6 +103,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
           <div className="flex flex-col gap-3">
             {messages.map((message) => {
               const isUser = message.role === "user";
+              const hasProductForm = !isUser && message.ui?.type === "product_form";
               return (
                 <div key={message.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                   <div
@@ -110,7 +113,18 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                         : "border border-outline-variant bg-surface-container-lowest text-on-surface"
                     }`}
                   >
-                    {message.content}
+                    <div>{message.content}</div>
+                    {hasProductForm && message.ui ? (
+                      <ProductFormCard
+                        ui={message.ui}
+                        disabled={sending}
+                        submitting={submittingFormId === message.ui.formId}
+                        onSubmit={async (formId, values) => {
+                          if (!values) return;
+                          await submitProductForm(formId, values);
+                        }}
+                      />
+                    ) : null}
                   </div>
                 </div>
               );
@@ -174,3 +188,4 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     </>
   );
 }
+
