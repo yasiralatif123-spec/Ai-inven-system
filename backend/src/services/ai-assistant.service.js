@@ -4,6 +4,7 @@ const DEFAULT_TIMEOUT_MS = 60000;
 const MAX_TIMEOUT_MS = 120000;
 const MAX_REPLY_LENGTH = 20000;
 const MAX_BRAND_OPTIONS = 100;
+const MAX_PRODUCT_OPTIONS = 200;
 
 class AiAssistantServiceError extends Error {
   constructor(message, statusCode = 502) {
@@ -72,9 +73,19 @@ function normalizeHistory(history) {
     .filter((item) => item.content.length > 0);
 }
 
-function sanitizeSubmission(submission) {
-  if (!submission || typeof submission !== "object" || Array.isArray(submission)) return undefined;
-  if (submission.type !== "product_form") return undefined;
+function sanitizeString(value, max) {
+  return typeof value === "string" ? value.trim().slice(0, max) : undefined;
+}
+
+function sanitizeNonNegativeNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function sanitizeObjectId(value) {
+  return typeof value === "string" && /^[a-fA-F0-9]{24}$/.test(value.trim()) ? value.trim() : undefined;
+}
+
+function sanitizeProductSubmission(submission) {
   if (typeof submission.formId !== "string" || !submission.formId.trim()) return undefined;
   const values = submission.values;
   if (!values || typeof values !== "object" || Array.isArray(values)) return undefined;
@@ -96,6 +107,82 @@ function sanitizeSubmission(submission) {
     type: "product_form",
     values: safeValues,
   };
+}
+
+function sanitizeSupplierSubmission(submission) {
+  if (typeof submission.formId !== "string" || !submission.formId.trim()) return undefined;
+  const values = submission.values;
+  if (!values || typeof values !== "object" || Array.isArray(values)) return undefined;
+  const allowed = new Set([
+    "name", "contactPerson", "phone", "email", "address", "productIds", "paymentTerms",
+    "openingBalance", "hub", "ntn", "graceDays", "notes",
+  ]);
+  const safeValues = {};
+  for (const [key, val] of Object.entries(values)) {
+    if (!allowed.has(key)) continue;
+    if (key === "productIds") {
+      if (!Array.isArray(val)) continue;
+      const ids = val.map(sanitizeObjectId).filter(Boolean).slice(0, 200);
+      if (ids.length > 0) safeValues.productIds = ids;
+      continue;
+    }
+    if (key === "openingBalance") {
+      const n = sanitizeNonNegativeNumber(val);
+      if (n !== undefined) safeValues.openingBalance = n;
+      continue;
+    }
+    if (key === "graceDays") {
+      if (val === 0 || val === 5 || val === 10 || val === 15) safeValues.graceDays = val;
+      continue;
+    }
+    if (typeof val === "string") {
+      const s = sanitizeString(val, key === "notes" ? 500 : 300);
+      if (s) safeValues[key] = s;
+    }
+  }
+  if (Object.keys(safeValues).length === 0) return undefined;
+  return {
+    formId: submission.formId.slice(0, 100),
+    type: "supplier_form",
+    values: safeValues,
+  };
+}
+
+function sanitizeCustomerSubmission(submission) {
+  if (typeof submission.formId !== "string" || !submission.formId.trim()) return undefined;
+  const values = submission.values;
+  if (!values || typeof values !== "object" || Array.isArray(values)) return undefined;
+  const allowed = new Set([
+    "name", "businessName", "phone", "address", "city", "customerType", "paymentTerms",
+    "email", "openingBalance", "creditLimit",
+  ]);
+  const safeValues = {};
+  for (const [key, val] of Object.entries(values)) {
+    if (!allowed.has(key)) continue;
+    if (key === "openingBalance" || key === "creditLimit") {
+      const n = sanitizeNonNegativeNumber(val);
+      if (n !== undefined) safeValues[key] = n;
+      continue;
+    }
+    if (typeof val === "string") {
+      const s = sanitizeString(val, key === "address" ? 300 : 200);
+      if (s) safeValues[key] = s;
+    }
+  }
+  if (Object.keys(safeValues).length === 0) return undefined;
+  return {
+    formId: submission.formId.slice(0, 100),
+    type: "customer_form",
+    values: safeValues,
+  };
+}
+
+function sanitizeSubmission(submission) {
+  if (!submission || typeof submission !== "object" || Array.isArray(submission)) return undefined;
+  if (submission.type === "product_form") return sanitizeProductSubmission(submission);
+  if (submission.type === "supplier_form") return sanitizeSupplierSubmission(submission);
+  if (submission.type === "customer_form") return sanitizeCustomerSubmission(submission);
+  return undefined;
 }
 
 function buildPayload({ message, history, auth, user, submission }) {
@@ -155,9 +242,7 @@ function extractReply(payload) {
   return null;
 }
 
-function sanitizeUi(ui) {
-  if (!ui || typeof ui !== "object" || Array.isArray(ui)) return undefined;
-  if (ui.type !== "product_form") return undefined;
+function sanitizeProductUi(ui) {
   if (typeof ui.formId !== "string") return undefined;
   const formId = ui.formId.trim().slice(0, 100);
   if (!formId) return undefined;
@@ -197,6 +282,92 @@ function sanitizeUi(ui) {
   const result = { type: "product_form", formId, brandOptions };
   if (Object.keys(initialValues).length > 0) result.initialValues = initialValues;
   return result;
+}
+
+function sanitizeSupplierUi(ui) {
+  if (typeof ui.formId !== "string") return undefined;
+  const formId = ui.formId.trim().slice(0, 100);
+  if (!formId) return undefined;
+
+  const productOptionsRaw = Array.isArray(ui.productOptions) ? ui.productOptions.slice(0, MAX_PRODUCT_OPTIONS) : [];
+  const productOptions = [];
+  for (const option of productOptionsRaw) {
+    if (!option || typeof option !== "object" || Array.isArray(option)) continue;
+    const id = typeof option.id === "string" ? option.id.trim().slice(0, 40) : "";
+    const name = typeof option.name === "string" ? option.name.trim().slice(0, 200) : "";
+    if (!id || !name) continue;
+    const item = { id, name };
+    if (typeof option.sku === "string" && option.sku.trim()) item.sku = option.sku.trim().slice(0, 120);
+    if (typeof option.brand === "string" && option.brand.trim()) item.brand = option.brand.trim().slice(0, 120);
+    productOptions.push(item);
+  }
+
+  const initialValues = {};
+  if (ui.initialValues && typeof ui.initialValues === "object" && !Array.isArray(ui.initialValues)) {
+    const allowed = new Set([
+      "name", "contactPerson", "phone", "email", "address", "productNames", "paymentTerms",
+      "openingBalance", "hub", "ntn", "graceDays", "notes",
+    ]);
+    for (const [key, val] of Object.entries(ui.initialValues)) {
+      if (!allowed.has(key)) continue;
+      if (key === "productNames") {
+        if (!Array.isArray(val)) continue;
+        const names = val.filter((n) => typeof n === "string").map((n) => n.trim().slice(0, 200)).filter(Boolean).slice(0, 200);
+        if (names.length > 0) initialValues.productNames = names;
+        continue;
+      }
+      if (key === "openingBalance") {
+        if (typeof val === "number" && Number.isFinite(val) && val >= 0) initialValues.openingBalance = val;
+        else if (typeof val === "string") initialValues.openingBalance = val.slice(0, 50);
+        continue;
+      }
+      if (key === "graceDays") {
+        if (val === 0 || val === 5 || val === 10 || val === 15) initialValues.graceDays = val;
+        else if (val === "0" || val === "5" || val === "10" || val === "15") initialValues.graceDays = val;
+        continue;
+      }
+      if (typeof val === "string") initialValues[key] = val.slice(0, key === "notes" ? 500 : 300);
+    }
+  }
+
+  const result = { type: "supplier_form", formId, productOptions };
+  if (Object.keys(initialValues).length > 0) result.initialValues = initialValues;
+  return result;
+}
+
+function sanitizeCustomerUi(ui) {
+  if (typeof ui.formId !== "string") return undefined;
+  const formId = ui.formId.trim().slice(0, 100);
+  if (!formId) return undefined;
+
+  const initialValues = {};
+  if (ui.initialValues && typeof ui.initialValues === "object" && !Array.isArray(ui.initialValues)) {
+    const allowed = new Set([
+      "name", "businessName", "phone", "address", "city", "customerType", "paymentTerms",
+      "email", "openingBalance", "creditLimit",
+    ]);
+    for (const [key, val] of Object.entries(ui.initialValues)) {
+      if (!allowed.has(key)) continue;
+      if (key === "openingBalance" || key === "creditLimit") {
+        if (typeof val === "number" && Number.isFinite(val) && val >= 0) initialValues[key] = val;
+        else if (typeof val === "string") initialValues[key] = val.slice(0, 50);
+        continue;
+      }
+      if (typeof val === "string") initialValues[key] = val.slice(0, key === "address" ? 300 : 200);
+    }
+  }
+
+  const result = { type: "customer_form", formId };
+  if (Object.keys(initialValues).length > 0) result.initialValues = initialValues;
+  return result;
+}
+
+function sanitizeUi(ui) {
+  if (!ui || typeof ui !== "object" || Array.isArray(ui)) return undefined;
+  if (ui.type === "product_form") return sanitizeProductUi(ui);
+  if (ui.type === "supplier_form") return sanitizeSupplierUi(ui);
+  if (ui.type === "customer_form") return sanitizeCustomerUi(ui);
+  return undefined;
 }
 
 function normalizeAssistantResponse(data) {

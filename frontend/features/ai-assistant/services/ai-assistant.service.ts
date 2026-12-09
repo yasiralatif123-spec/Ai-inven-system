@@ -2,8 +2,11 @@
 import type {
   AiAssistantChatRequest,
   AiAssistantChatResponse,
+  AiAssistantCustomerFormUi,
   AiAssistantProductFormUi,
+  AiAssistantSupplierFormUi,
   AiAssistantToolUsed,
+  AiAssistantUi,
 } from "../types";
 
 async function readJson(response: Response) {
@@ -30,10 +33,12 @@ function sanitizeToolsUsed(value: unknown): AiAssistantToolUsed[] {
     });
 }
 
-function sanitizeUi(value: unknown): AiAssistantProductFormUi | undefined {
+function asObject(value: unknown): Record<string, unknown> | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const ui = value as Record<string, unknown>;
-  if (ui.type !== "product_form") return undefined;
+  return value as Record<string, unknown>;
+}
+
+function sanitizeProductUi(ui: Record<string, unknown>): AiAssistantProductFormUi | undefined {
   if (typeof ui.formId !== "string" || !ui.formId.trim()) return undefined;
   const brandOptionsRaw = Array.isArray(ui.brandOptions) ? ui.brandOptions : [];
   const brandOptions = brandOptionsRaw
@@ -44,16 +49,57 @@ function sanitizeUi(value: unknown): AiAssistantProductFormUi | undefined {
     })
     .filter((o) => o.id && o.name)
     .slice(0, 100);
-  const initialValues =
-    ui.initialValues && typeof ui.initialValues === "object" && !Array.isArray(ui.initialValues)
-      ? (ui.initialValues as AiAssistantProductFormUi["initialValues"])
-      : undefined;
+  const initialValues = asObject(ui.initialValues) as AiAssistantProductFormUi["initialValues"] | undefined;
   return {
     type: "product_form",
     formId: ui.formId,
     brandOptions,
     ...(initialValues ? { initialValues } : {}),
   };
+}
+
+function sanitizeSupplierUi(ui: Record<string, unknown>): AiAssistantSupplierFormUi | undefined {
+  if (typeof ui.formId !== "string" || !ui.formId.trim()) return undefined;
+  const productOptionsRaw = Array.isArray(ui.productOptions) ? ui.productOptions : [];
+  const productOptions = productOptionsRaw
+    .filter((o) => o && typeof o === "object")
+    .map((o) => {
+      const obj = o as Record<string, unknown>;
+      return {
+        id: typeof obj.id === "string" ? obj.id : "",
+        name: typeof obj.name === "string" ? obj.name : "",
+        ...(typeof obj.sku === "string" && obj.sku ? { sku: obj.sku } : {}),
+        ...(typeof obj.brand === "string" && obj.brand ? { brand: obj.brand } : {}),
+      };
+    })
+    .filter((o) => o.id && o.name)
+    .slice(0, 200);
+  const initialValues = asObject(ui.initialValues) as AiAssistantSupplierFormUi["initialValues"] | undefined;
+  return {
+    type: "supplier_form",
+    formId: ui.formId,
+    productOptions,
+    ...(initialValues ? { initialValues } : {}),
+  };
+}
+
+function sanitizeCustomerUi(ui: Record<string, unknown>): AiAssistantCustomerFormUi | undefined {
+  if (typeof ui.formId !== "string" || !ui.formId.trim()) return undefined;
+  const initialValues = asObject(ui.initialValues) as AiAssistantCustomerFormUi["initialValues"] | undefined;
+  return {
+    type: "customer_form",
+    formId: ui.formId,
+    ...(initialValues ? { initialValues } : {}),
+  };
+}
+
+function sanitizeUi(value: unknown): AiAssistantUi | undefined {
+  const ui = asObject(value);
+  if (!ui) return undefined;
+  if (ui.type === "product_form") return sanitizeProductUi(ui);
+  if (ui.type === "supplier_form") return sanitizeSupplierUi(ui);
+  if (ui.type === "customer_form") return sanitizeCustomerUi(ui);
+  return undefined;
 }
 
 export async function sendAssistantMessage(

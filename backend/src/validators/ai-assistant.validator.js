@@ -47,12 +47,68 @@ const productFormSubmissionSchema = z
   })
   .strict();
 
-const aiAssistantChatSchema = z
+const supplierFormSubmissionValuesSchema = z
   .object({
-    message: z.string().trim().min(1).max(4000),
-    history: z.array(historyItemSchema).max(12).optional().default([]),
-    submission: productFormSubmissionSchema.optional(),
+    name: z.string().trim().min(1).max(120),
+    contactPerson: z.string().trim().min(1).max(120),
+    phone: z.string().trim().min(10).max(40),
+    email: z.string().trim().email().max(200),
+    address: z.string().trim().min(1).max(300),
+    productIds: z.array(z.string().trim().regex(/^[a-fA-F0-9]{24}$/)).min(1).max(200),
+    paymentTerms: z.enum(["net-7", "net-15", "net-30", "cod", "advance"]),
+    openingBalance: z.number().nonnegative(),
+    hub: z.enum(["karachi", "tandoallahyar", "hyderabad", "rawalpindi", "lahore", "quetta", "kashmir"]).optional(),
+    ntn: z.string().trim().max(60).optional(),
+    graceDays: z.union([z.literal(0), z.literal(5), z.literal(10), z.literal(15)]).optional(),
+    notes: z.string().trim().max(500).optional(),
   })
   .strict();
 
-module.exports = { aiAssistantChatSchema, productFormSubmissionSchema };
+const supplierFormSubmissionSchema = z
+  .object({
+    formId: z.string().trim().min(1).max(100),
+    type: z.literal("supplier_form"),
+    values: supplierFormSubmissionValuesSchema,
+  })
+  .strict();
+
+const customerFormSubmissionValuesSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    businessName: z.string().trim().min(1).max(160),
+    phone: z.string().trim().min(10).max(40),
+    address: z.string().trim().min(1).max(300),
+    city: z.enum(["Karachi", "Tando Allahyar", "Hyderabad", "Rawalpindi", "Lahore", "Quetta", "Kashmir"]),
+    customerType: z.enum(["Wholesale", "Retailer", "Distributor", "Other"]),
+    paymentTerms: z.enum(["cod", "7days", "15days", "30days", "45days"]),
+    email: z.string().trim().email().max(200).optional(),
+    openingBalance: z.number().nonnegative(),
+    creditLimit: z.number().nonnegative().optional(),
+  })
+  .strict();
+
+const customerFormSubmissionSchema = z
+  .object({
+    formId: z.string().trim().min(1).max(100),
+    type: z.literal("customer_form"),
+    values: customerFormSubmissionValuesSchema,
+  })
+  .strict();
+
+const formSubmissionSchema = z.discriminatedUnion("type", [
+  productFormSubmissionSchema,
+  supplierFormSubmissionSchema,
+  customerFormSubmissionSchema,
+]);
+
+const aiAssistantChatSchema = z
+  .object({
+    message: z.string().trim().min(1).max(4000),
+    history: z.array(historyItemSchema).max(20).optional().default([]),
+    submission: formSubmissionSchema.optional(),
+  })
+  .strict();
+
+module.exports = {
+  aiAssistantChatSchema,
+};
