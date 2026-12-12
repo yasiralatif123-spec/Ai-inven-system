@@ -1,6 +1,6 @@
 "use client";
 
-import { PURCHASE_FORM_STATUSES } from "../constants";
+import { selectableStatusesFor, canSavePurchaseStatus } from "../constants";
 import type { CreatePurchaseStatus } from "../types";
 
 type CreatePurchaseHeaderProps = {
@@ -24,10 +24,27 @@ export function CreatePurchaseHeader({
   onSaveDraft,
   onSavePurchase,
 }: CreatePurchaseHeaderProps) {
-  const legacyStatus = PURCHASE_FORM_STATUSES.includes(status) ? null : status;
-  const statuses = legacyStatus
-    ? [...PURCHASE_FORM_STATUSES, legacyStatus]
-    : PURCHASE_FORM_STATUSES;
+  const selectable = selectableStatusesFor(mode, status);
+  const canSave = canSavePurchaseStatus(status);
+  const canSaveDraft = mode === "edit" ? (status === "Draft" || status === "Ordered") : true;
+
+  const statusNote = (() => {
+    if (mode === "edit" && status === "Partially Received") {
+      return "Partially received — status is derived from goods receipts. Use Receive Goods to record more items.";
+    }
+    if (mode === "edit" && status === "Received") {
+      return "Received — this purchase is fully received. Further receiving is not available.";
+    }
+    if (status === "Cancelled") {
+      return "Cancelled — this purchase is terminal and cannot be reactivated.";
+    }
+    if (mode === "create" && status === "Received") {
+      return "Received adds stock to inventory and products on save.";
+    }
+    return "Stock changes only when status is Received or goods are received.";
+  })();
+
+  const readOnlyStatus = selectable.length === 0;
 
   return (
     <div className="flex flex-col gap-4 border-b border-outline-variant/80 pb-4 sm:flex-row sm:items-end sm:justify-between">
@@ -60,19 +77,29 @@ export function CreatePurchaseHeader({
           >
             Status
           </label>
-          <select
-            id="purchase-status"
-            value={status}
-            onChange={(event) => onStatusChange(event.target.value as CreatePurchaseStatus)}
-            disabled={saving}
-            className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 font-body-medium text-body-medium text-on-surface outline-none transition duration-200 hover:border-border focus:border-primary focus:ring-2 focus:ring-primary disabled:opacity-50"
-          >
-            {statuses.map((option) => (
-              <option key={option} value={option} disabled={option === legacyStatus}>
-                {option}
-              </option>
-            ))}
-          </select>
+          {readOnlyStatus ? (
+            <div
+              id="purchase-status"
+              className="inline-flex h-9 items-center rounded-lg border border-outline-variant bg-surface-container px-3 font-body-medium text-body-medium text-on-surface-variant"
+              aria-readonly="true"
+            >
+              {status}
+            </div>
+          ) : (
+            <select
+              id="purchase-status"
+              value={status}
+              onChange={(event) => onStatusChange(event.target.value as CreatePurchaseStatus)}
+              disabled={saving}
+              className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 font-body-medium text-body-medium text-on-surface outline-none transition duration-200 hover:border-border focus:border-primary focus:ring-2 focus:ring-primary disabled:opacity-50"
+            >
+              {selectable.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={onCancel}
@@ -81,28 +108,28 @@ export function CreatePurchaseHeader({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={onSaveDraft}
-            disabled={saving}
-            className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 font-body-medium text-body-medium text-on-surface transition duration-200 hover:border-border hover:bg-row-hover active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save as Draft"}
-          </button>
+          {canSaveDraft ? (
+            <button
+              type="button"
+              onClick={onSaveDraft}
+              disabled={saving || (mode === "edit" && !canSave)}
+              className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 font-body-medium text-body-medium text-on-surface transition duration-200 hover:border-border hover:bg-row-hover active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+            >
+              {saving ? "Saving…" : "Save as Draft"}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onSavePurchase}
-            disabled={saving}
+            disabled={saving || (mode === "edit" && !canSave)}
             className="flex h-9 items-center gap-2 rounded-lg bg-primary px-4 font-body-medium text-body-medium text-on-primary shadow-panel transition duration-200 hover:bg-primary-hover active:translate-y-px active:bg-primary-hover/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[17px]">check</span>
-            <span>{saving ? "Saving…" : "Save Purchase"}</span>
+            <span>{saving ? "Saving…" : mode === "edit" ? "Update Purchase" : "Save Purchase"}</span>
           </button>
         </div>
         <p className="font-body-default text-body-default text-on-surface-variant">
-          {status === "Received"
-            ? "Received adds stock to inventory and products on save."
-            : "Stock changes only when status is Received or goods are received."}
+          {statusNote}
         </p>
       </div>
     </div>

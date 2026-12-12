@@ -24,6 +24,7 @@ import {
   purchaseUnitPrice,
   toIsoDate,
 } from "../utils";
+import { canSavePurchaseStatus } from "../constants";
 import { CreatePurchaseHeader } from "./CreatePurchaseHeader";
 import { PurchaseContextCard } from "./PurchaseContextCard";
 import { PurchaseItemsTable } from "./PurchaseItemsTable";
@@ -561,6 +562,56 @@ export function CreatePurchaseView() {
   }
 
   async function save(nextStatus: CreatePurchaseStatus = status) {
+    // Prevent invalid transitions in edit mode (UI guard; backend remains authoritative)
+    if (editingPurchase) {
+      const current = editingPurchase.status;
+      if (current === "Cancelled") {
+        setError("Cancelled purchases cannot be edited.");
+        return;
+      }
+      if ((current === "Partially Received" || current === "Received") && nextStatus !== current) {
+        setError("Received purchases cannot change status from the form. Use Receive Goods or Cancel.");
+        return;
+      }
+
+      // D2/D7/D8: after any received stock, lock supplier and all line-item scope/pricing.
+      if (stockLocked) {
+        if (selectedSupplier?.id !== editingPurchase.supplier.id) {
+          setError("Supplier cannot be changed after goods have been received.");
+          return;
+        }
+        if (items.length !== editingPurchase.items.length) {
+          setError("Products cannot be added or removed after goods have been received.");
+          return;
+        }
+        for (let i = 0; i < items.length; i += 1) {
+          const row = items[i];
+          const original = editingPurchase.items[i];
+          if (!original) {
+            setError("Products cannot be added or removed after goods have been received.");
+            return;
+          }
+          const sameIdentity =
+            (row.id && original.id ? row.id === original.id : row.itemIndex === i) &&
+            String(row.productId || "") === String(original.productId || "") &&
+            String(row.name || "").trim() === String(original.name || "").trim() &&
+            String(row.sku || "").trim() === String(original.sku || "").trim();
+          const sameQty =
+            Number(row.quantity) === Number(original.quantity) &&
+            String(row.unit || "") === String(original.unit || "");
+          const samePricing =
+            Number(row.unitPrice) === Number(original.unitPrice) &&
+            Number(row.discount || 0) === Number(original.discount || 0);
+          if (!sameIdentity || !sameQty || !samePricing) {
+            setError(
+              "After goods are received, supplier, products, units, quantities, prices, and discounts are locked. Only invoice, expected delivery, notes, and freight can be edited."
+            );
+            return;
+          }
+        }
+      }
+    }
+
     const validationError = validate();
     if (validationError) {
       setError(validationError);
@@ -621,6 +672,16 @@ export function CreatePurchaseView() {
     }
   }
 
+  const stockLocked = Boolean(
+    editingPurchase?.items.some(
+      (item) =>
+        (Number(item.receivedBaseQuantity) || 0) > 0 || (Number(item.receivedQuantity) || 0) > 0
+    )
+  );
+  const isReadOnlyStatus = editingPurchase
+    ? !canSavePurchaseStatus(editingPurchase.status as CreatePurchaseStatus)
+    : false;
+
   return (
     <div className="flex flex-col gap-5 pb-10">
       <CreatePurchaseHeader
@@ -633,6 +694,11 @@ export function CreatePurchaseView() {
         onSaveDraft={() => save("Draft")}
         onSavePurchase={() => save(status)}
       />
+      {isReadOnlyStatus ? (
+        <p className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body-dense text-body-dense text-on-surface-variant">
+          This purchase is {editingPurchase?.status}. Status and receipt-derived fields are managed by the receiving/cancellation workflow.
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-5 pt-1">
         <PurchaseContextCard
@@ -643,6 +709,7 @@ export function CreatePurchaseView() {
           suppliers={suppliers}
           suppliersLoading={suppliersLoading}
           supplierError={lookupError}
+          supplierLocked={stockLocked}
           purchaseDate={purchaseDate}
           onPurchaseDateChange={handlePurchaseDateChange}
           expectedDelivery={expectedDelivery}
@@ -661,6 +728,7 @@ export function CreatePurchaseView() {
           onRemoveItem={handleRemoveItem}
           onAddItem={() => addProductRow()}
           onBarcodeScan={handleBarcodeScan}
+          stockLocked={stockLocked}
         />
 
         <PurchaseSummaryCard

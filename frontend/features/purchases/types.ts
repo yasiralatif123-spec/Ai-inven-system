@@ -25,12 +25,19 @@ export type PurchaseFinancials = {
   total: number;
 };
 
-export type CreatePurchaseStatus =
+export type PurchaseStatus =
   | "Draft"
   | "Ordered"
   | "Partially Received"
   | "Received"
   | "Cancelled";
+
+export type SelectablePurchaseStatus =
+  | "Draft"
+  | "Ordered"
+  | "Received";
+
+export type CreatePurchaseStatus = SelectablePurchaseStatus | "Partially Received" | "Cancelled";
 
 
 export type CreatePurchasePayload = {
@@ -116,7 +123,7 @@ export type PurchaseDto = {
     paidAt: string;
     createdBy: string;
   }>;
-  status: string;
+  status: PurchaseStatus;
   notes: string;
   createdBy: string;
   createdAt: string;
@@ -137,13 +144,10 @@ export type PurchaseReceiveInput = {
   items: Array<{
     itemId?: string;
     itemIndex?: number;
+    // CUMULATIVE total received quantity for the item (previously received + Received Now).
+    // Do not send the raw "Received Now" delta here.
     receivedQuantity: number;
   }>;
 };
 
-export type PurchaseStatusUpdate =
-  | "Draft"
-  | "Ordered"
-  | "Partially Received"
-  | "Received"
-  | "Cancelled";
+export type PurchaseStatusUpdate = "Draft" | "Ordered" | "Cancelled";

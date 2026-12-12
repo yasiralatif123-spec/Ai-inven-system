@@ -20,6 +20,7 @@ import {
 } from "../services/purchase.service";
 import type { PurchaseDto, PurchasePaymentInput, PurchaseReceiveInput } from "../types";
 import { matchesDateRange, matchesPaymentFilter, purchasesToCsv, toPurchaseRecord } from "../utils";
+import { getReceiveControl } from "../constants";
 import { DeletePurchaseDialog } from "./DeletePurchaseDialog";
 import { PurchaseDetailDialog } from "./PurchaseDetailDialog";
 import { PurchasesFooter } from "./PurchasesFooter";
@@ -237,6 +238,15 @@ export function PurchasesView() {
     router.push(`/suppliers/${supplierId}`);
   }
 
+  function openReceiveDialog(purchase: PurchaseRecord) {
+    const receive = getReceiveControl(purchase.status);
+    if (!receive.enabled) {
+      if (receive.reason) setNotice(receive.reason);
+      return;
+    }
+    setReceiveTarget(purchase.dto);
+  }
+
   async function handleAction(action: string, purchase: PurchaseRecord) {
     setOpenMenuId(null);
 
@@ -249,18 +259,22 @@ export function PurchasesView() {
       return;
     }
     if (action === "Receive Goods (GRN)") {
-      if (purchase.status === "Cancelled") {
-        setNotice("Cancelled purchases cannot receive goods.");
-        return;
-      }
-      setReceiveTarget(purchase.dto);
+      openReceiveDialog(purchase);
       return;
     }
     if (action === "Record Payment") {
+      if (purchase.status === "Cancelled") {
+        setNotice("Cancelled purchases cannot receive payments.");
+        return;
+      }
       setPaymentPurchase(purchase);
       return;
     }
     if (action === "Edit Purchase") {
+      if (purchase.status === "Cancelled") {
+        setNotice("Cancelled purchases cannot be edited.");
+        return;
+      }
       router.push(`/purchases/create?edit=${encodeURIComponent(purchase.id)}`);
       return;
     }
@@ -270,6 +284,10 @@ export function PurchasesView() {
     }
 
     if (action !== "Cancel Purchase") return;
+    if (purchase.status === "Cancelled") {
+      setNotice("This purchase is already cancelled.");
+      return;
+    }
 
     try {
       setActionLoading(true);
@@ -312,7 +330,8 @@ export function PurchasesView() {
       setDetailPurchase((current) => (current?.id === updated.purchaseNumber ? toPurchaseRecord(updated) : current));
       setNotice(`${purchase.purchaseNumber} goods receipt recorded. Stock updated.`);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Failed to record goods receipt");
+      // D3: keep dialog open and let dialog render inline backend/409 message.
+      throw error instanceof Error ? error : new Error("Failed to record goods receipt");
     } finally {
       setReceiving(false);
     }
@@ -408,6 +427,7 @@ export function PurchasesView() {
         onMenuToggle={(id) => setOpenMenuId((current) => (current === id ? null : id))}
         onAction={handleAction}
         onOpenSupplierProfile={openSupplierProfile}
+        onReceive={openReceiveDialog}
       />
 
       <PurchasesFooter

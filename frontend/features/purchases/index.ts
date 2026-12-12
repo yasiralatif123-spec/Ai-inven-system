@@ -12,4 +12,6 @@ export type {
   PurchaseDto,
   PurchaseFinancials,
   PurchaseLineItem,
+  PurchaseStatusUpdate,
+  SelectablePurchaseStatus,
 } from "./types";

@@ -3,6 +3,7 @@
 import type { PurchaseRecord, PurchaseStatus } from "../purchaseData";
 import { formatRs, formatUnitPrice } from "../utils";
 import { PurchaseActionsMenu } from "./PurchaseActionsMenu";
+import { getReceiveControl } from "../constants";
 
 type PurchasesTableProps = {
   purchases: PurchaseRecord[];
@@ -13,6 +14,7 @@ type PurchasesTableProps = {
   onMenuToggle: (id: string) => void;
   onAction: (action: string, purchase: PurchaseRecord) => void;
   onOpenSupplierProfile: (purchase: PurchaseRecord) => void;
+  onReceive: (purchase: PurchaseRecord) => void;
 };
 
 const STATUS_CLASSES: Record<PurchaseStatus, string> = {
@@ -23,6 +25,10 @@ const STATUS_CLASSES: Record<PurchaseStatus, string> = {
   Cancelled: "border border-error/20 bg-error-container/40 text-on-error-container",
 };
 
+function statusClass(status: string): string {
+  return STATUS_CLASSES[status as PurchaseStatus] ?? "border border-outline-variant bg-surface-container text-on-surface-variant";
+}
+
 export function PurchasesTable({
   purchases,
   selectedIds,
@@ -32,6 +38,7 @@ export function PurchasesTable({
   onMenuToggle,
   onAction,
   onOpenSupplierProfile,
+  onReceive,
 }: PurchasesTableProps) {
   const allSelected = purchases.length > 0 && selectedIds.length === purchases.length;
 
@@ -201,7 +208,7 @@ export function PurchasesTable({
                     </td>
                     <td className="whitespace-nowrap px-4 py-4">
                       <span
-                        className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-1 font-label-caps text-label-caps ${STATUS_CLASSES[purchase.status]}`}
+                        className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-1 font-label-caps text-label-caps ${statusClass(purchase.status)}`}
                       >
                         {purchase.status}
                       </span>
@@ -210,12 +217,48 @@ export function PurchasesTable({
                       className="px-4 py-4 text-center"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      <PurchaseActionsMenu
-                        purchase={purchase}
-                        open={openMenuId === purchase.id}
-                        onToggle={() => onMenuToggle(purchase.id)}
-                        onAction={(action) => onAction(action, purchase)}
-                      />
+                      <div className="flex items-center justify-center gap-1.5">
+                        {(() => {
+                          const receive = getReceiveControl(purchase.status);
+                          if (!receive.visible) return null;
+                          const label = receive.enabled
+                            ? "Receive goods"
+                            : `Receive goods — ${receive.reason || "Unavailable"}`;
+                          const button = (
+                            <button
+                              type="button"
+                              disabled={!receive.enabled}
+                              aria-label={label}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                if (!receive.enabled) return;
+                                onReceive(purchase);
+                              }}
+                              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 font-body-dense text-body-dense transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                                receive.enabled
+                                  ? "border-primary/30 bg-primary-fixed/20 text-primary hover:bg-primary-fixed/40"
+                                  : "cursor-not-allowed border-outline-variant bg-surface-container text-on-surface-variant opacity-60"
+                              }`}
+                            >
+                              <span className="material-symbols-outlined text-[16px]">input</span>
+                              <span>Receive</span>
+                            </button>
+                          );
+                          return receive.enabled ? (
+                            button
+                          ) : (
+                            <span title={receive.reason} className="inline-flex">
+                              {button}
+                            </span>
+                          );
+                        })()}
+                        <PurchaseActionsMenu
+                          purchase={purchase}
+                          open={openMenuId === purchase.id}
+                          onToggle={() => onMenuToggle(purchase.id)}
+                          onAction={(action) => onAction(action, purchase)}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );
