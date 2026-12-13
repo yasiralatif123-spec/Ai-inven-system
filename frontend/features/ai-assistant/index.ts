@@ -3,6 +3,7 @@ export { AiAssistantProvider } from "./components/AiAssistantProvider";
 export { ProductFormCard } from "./components/ProductFormCard";
 export { SupplierFormCard } from "./components/SupplierFormCard";
 export { CustomerFormCard } from "./components/CustomerFormCard";
+export { PurchaseFormCard } from "./components/PurchaseFormCard";
 export { useAiAssistantChat } from "./hooks/useAiAssistantChat";
 export type {
   AiAssistantChatRequest,
@@ -12,6 +13,8 @@ export type {
   AiAssistantFormSubmission,
   AiAssistantMessage,
   AiAssistantProductFormUi,
+  AiAssistantPurchaseFormSubmission,
+  AiAssistantPurchaseFormUi,
   AiAssistantRole,
   AiAssistantSupplierFormSubmission,
   AiAssistantSupplierFormUi,
@@ -19,5 +22,6 @@ export type {
   BrandOption,
   CustomerFormSubmissionValues,
   ProductFormSubmissionValues,
+  PurchaseFormSubmissionValues,
   SupplierFormSubmissionValues,
 } from "./types";

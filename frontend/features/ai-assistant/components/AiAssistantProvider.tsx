@@ -18,11 +18,13 @@ import type {
   AiAssistantUi,
   CustomerFormSubmissionValues,
   ProductFormSubmissionValues,
+  PurchaseFormSubmissionValues,
   SupplierFormSubmissionValues,
 } from "../types";
 import { buildSubmissionMessage } from "../utils/product-form";
 import { buildSupplierSubmissionMessage } from "../utils/supplier-form";
 import { buildCustomerSubmissionMessage } from "../utils/customer-form";
+import { buildPurchaseSubmissionMessage } from "../utils/purchase-form";
 
 type AiAssistantChatContextValue = {
   messages: AiAssistantMessage[];
@@ -34,6 +36,7 @@ type AiAssistantChatContextValue = {
   submitProductForm: (formId: string, values: ProductFormSubmissionValues) => Promise<void>;
   submitSupplierForm: (formId: string, values: SupplierFormSubmissionValues, productNames: string[]) => Promise<void>;
   submitCustomerForm: (formId: string, values: CustomerFormSubmissionValues) => Promise<void>;
+  submitPurchaseForm: (formId: string, values: PurchaseFormSubmissionValues, supplierName: string) => Promise<void>;
   clearError: () => void;
 };
 
@@ -209,6 +212,14 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
     [submitForm]
   );
 
+  const submitPurchaseForm = useCallback(
+    async (formId: string, values: PurchaseFormSubmissionValues, supplierName: string) => {
+      const submission: AiAssistantFormSubmission = { formId, type: "purchase_form", values };
+      await submitForm(formId, submission, buildPurchaseSubmissionMessage(values, supplierName, formId), values);
+    },
+    [submitForm]
+  );
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<AiAssistantChatContextValue>(
@@ -222,9 +233,22 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
       submitProductForm,
       submitSupplierForm,
       submitCustomerForm,
+      submitPurchaseForm,
       clearError,
     }),
-    [messages, sending, error, submittingFormId, userId, sendMessage, submitProductForm, submitSupplierForm, submitCustomerForm, clearError]
+    [
+      messages,
+      sending,
+      error,
+      submittingFormId,
+      userId,
+      sendMessage,
+      submitProductForm,
+      submitSupplierForm,
+      submitCustomerForm,
+      submitPurchaseForm,
+      clearError,
+    ]
   );
 
   return <AiAssistantChatContext.Provider value={value}>{children}</AiAssistantChatContext.Provider>;

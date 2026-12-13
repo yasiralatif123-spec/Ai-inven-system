@@ -10,6 +10,7 @@ import {
 import { useAiAssistantChat } from "../hooks/useAiAssistantChat";
 import { CustomerFormCard } from "./CustomerFormCard";
 import { ProductFormCard } from "./ProductFormCard";
+import { PurchaseFormCard } from "./PurchaseFormCard";
 import { SupplierFormCard } from "./SupplierFormCard";
 
 type AiAssistantDrawerProps = {
@@ -30,6 +31,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     submitProductForm,
     submitSupplierForm,
     submitCustomerForm,
+    submitPurchaseForm,
     clearError,
   } = useAiAssistantChat();
 
@@ -154,6 +156,16 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                         onSubmit={async (formId, values) => {
                           if (!values) return;
                           await submitCustomerForm(formId, values);
+                        }}
+                      />
+                    ) : null}
+                    {!isUser && message.ui?.type === "purchase_form" ? (
+                      <PurchaseFormCard
+                        ui={message.ui}
+                        disabled={sending}
+                        submitting={submittingFormId === message.ui.formId}
+                        onSubmit={async (formId, values, supplierName) => {
+                          await submitPurchaseForm(formId, values, supplierName);
                         }}
                       />
                     ) : null}

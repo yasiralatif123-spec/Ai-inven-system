@@ -4,6 +4,7 @@ import type {
   AiAssistantChatResponse,
   AiAssistantCustomerFormUi,
   AiAssistantProductFormUi,
+  AiAssistantPurchaseFormUi,
   AiAssistantSupplierFormUi,
   AiAssistantToolUsed,
   AiAssistantUi,
@@ -93,12 +94,26 @@ function sanitizeCustomerUi(ui: Record<string, unknown>): AiAssistantCustomerFor
   };
 }
 
+function sanitizePurchaseUi(ui: Record<string, unknown>): AiAssistantPurchaseFormUi | undefined {
+  if (typeof ui.formId !== "string" || !ui.formId.trim()) return undefined;
+  const raw = asObject(ui.initialValues);
+  const initialValues = raw
+    ? (raw as AiAssistantPurchaseFormUi["initialValues"])
+    : undefined;
+  return {
+    type: "purchase_form",
+    formId: ui.formId,
+    ...(initialValues ? { initialValues } : {}),
+  };
+}
+
 function sanitizeUi(value: unknown): AiAssistantUi | undefined {
   const ui = asObject(value);
   if (!ui) return undefined;
   if (ui.type === "product_form") return sanitizeProductUi(ui);
   if (ui.type === "supplier_form") return sanitizeSupplierUi(ui);
   if (ui.type === "customer_form") return sanitizeCustomerUi(ui);
+  if (ui.type === "purchase_form") return sanitizePurchaseUi(ui);
   return undefined;
 }
 

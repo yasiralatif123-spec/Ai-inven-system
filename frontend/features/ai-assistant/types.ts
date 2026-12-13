@@ -122,10 +122,41 @@ export type AiAssistantCustomerFormUi = {
   initialValues?: CustomerFormInitialValues;
 };
 
+export type PurchaseFormInitialItem = {
+  productId?: string;
+  name?: string;
+  sku?: string;
+  quantity?: string | number;
+  unit?: "Piece" | "Box" | "Carton";
+  unitPrice?: string | number;
+  discount?: string | number;
+};
+
+export type PurchaseFormInitialValues = {
+  supplierId?: string;
+  supplierName?: string;
+  purchaseDate?: string;
+  expectedDelivery?: string;
+  invoiceNumber?: string;
+  status?: "Draft" | "Ordered" | "Received";
+  freight?: string | number;
+  notes?: string;
+  paymentAmount?: string | number;
+  paymentMethod?: string;
+  items?: PurchaseFormInitialItem[];
+};
+
+export type AiAssistantPurchaseFormUi = {
+  type: "purchase_form";
+  formId: string;
+  initialValues?: PurchaseFormInitialValues;
+};
+
 export type AiAssistantUi =
   | AiAssistantProductFormUi
   | AiAssistantSupplierFormUi
-  | AiAssistantCustomerFormUi;
+  | AiAssistantCustomerFormUi
+  | AiAssistantPurchaseFormUi;
 
 export type AiAssistantMessage = {
   id: string;
@@ -184,6 +215,30 @@ export type CustomerFormSubmissionValues = {
   creditLimit?: number;
 };
 
+export type PurchaseFormSubmissionItem = {
+  productId: string;
+  name: string;
+  sku: string;
+  quantity: number;
+  unit: "Piece" | "Box" | "Carton";
+  unitPrice: number;
+  discount: number;
+  priceBasis: "catalog" | "manual";
+};
+
+export type PurchaseFormSubmissionValues = {
+  supplierId: string;
+  purchaseDate: string;
+  expectedDelivery: string;
+  invoiceNumber: string;
+  status: "Draft" | "Ordered" | "Received";
+  freight: number;
+  notes: string;
+  paymentAmount: number;
+  paymentMethod: string;
+  items: PurchaseFormSubmissionItem[];
+};
+
 export type AiAssistantProductFormSubmission = {
   formId: string;
   type: "product_form";
@@ -202,10 +257,17 @@ export type AiAssistantCustomerFormSubmission = {
   values: CustomerFormSubmissionValues;
 };
 
+export type AiAssistantPurchaseFormSubmission = {
+  formId: string;
+  type: "purchase_form";
+  values: PurchaseFormSubmissionValues;
+};
+
 export type AiAssistantFormSubmission =
   | AiAssistantProductFormSubmission
   | AiAssistantSupplierFormSubmission
-  | AiAssistantCustomerFormSubmission;
+  | AiAssistantCustomerFormSubmission
+  | AiAssistantPurchaseFormSubmission;
 
 export type AiAssistantChatRequest = {
   message: string;
