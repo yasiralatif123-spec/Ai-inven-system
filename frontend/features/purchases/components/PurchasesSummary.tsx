@@ -14,9 +14,11 @@ type PurchasesSummaryProps = {
 
 export function PurchasesSummary({ purchases }: PurchasesSummaryProps) {
   const [amountView, setAmountView] = useState<PurchaseAmountView>("Remaining Amount");
-  const totalPurchases = purchases.reduce((sum, purchase) => sum + purchase.total, 0);
-  const paidAmount = purchases.reduce((sum, purchase) => sum + purchase.paid, 0);
-  const unpaidBalance = purchases.reduce((sum, purchase) => sum + purchase.remaining, 0);
+  // Exclude cancelled purchases from financial totals to match backend supplier financials.
+  const activePurchases = purchases.filter((purchase) => purchase.status !== "Cancelled");
+  const totalPurchases = activePurchases.reduce((sum, purchase) => sum + purchase.total, 0);
+  const paidAmount = activePurchases.reduce((sum, purchase) => sum + purchase.paid, 0);
+  const unpaidBalance = activePurchases.reduce((sum, purchase) => sum + purchase.remaining, 0);
   const selectedAmount = amountView === "Paid Amount" ? paidAmount : unpaidBalance;
   const pendingDelivery = purchases.filter(
     (purchase) => purchase.status === "Ordered" || purchase.status === "Partially Received"
@@ -24,6 +26,7 @@ export function PurchasesSummary({ purchases }: PurchasesSummaryProps) {
   const partiallyReceived = purchases.filter(
     (purchase) => purchase.status === "Partially Received"
   ).length;
+  const cancelledCount = purchases.filter((purchase) => purchase.status === "Cancelled").length;
 
   return (
     <section className="grid w-full grid-cols-1 divide-y divide-border/70 rounded-xl border border-outline-variant/80 bg-surface-container-lowest shadow-panel md:grid-cols-4 md:divide-x md:divide-y-0">

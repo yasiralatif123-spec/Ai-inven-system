@@ -67,11 +67,26 @@ const inviteValidateLimiter = createLimiter({
   keyGenerator: clientIp,
 });
 
+const aiAssistantLimiter = createLimiter({
+  limitKey: "RATE_LIMIT_AI_ASSISTANT_LIMIT",
+  windowKey: "RATE_LIMIT_AI_ASSISTANT_WINDOW",
+  defaultLimit: 20,
+  defaultWindow: 15 * 60 * 1000,
+  message: "Too many AI assistant requests. Please try again later.",
+  keyGenerator: (req) => {
+    const userId = req.auth?.id || req.user?.id;
+    const businessId = req.auth?.businessId || req.user?.businessId;
+    if (userId) return `${clientIp(req)}:${businessId || "no-business"}:${userId}`;
+    return clientIp(req);
+  },
+});
+
 module.exports = {
   loginLimiter,
   refreshLimiter,
   forgotPasswordLimiter,
   inviteValidateLimiter,
+  aiAssistantLimiter,
   createLimiter,
   optionsFor,
   normalizeEmail,

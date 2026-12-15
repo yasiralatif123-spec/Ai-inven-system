@@ -1,18 +1,27 @@
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Brand = require("../models/Brand");
+const Purchase = require("../models/Purchase");
+const SaleOrder = require("../models/SaleOrder");
 const StockMovement = require("../models/StockMovement");
 const { ensureCloudinaryConfigured } = require("../config/cloudinary");
 const { tenantFilter, findOwned } = require("../utils/tenant");
 const { runWithSession } = require("../utils/db");
 const { resolveActorName, DEFAULT_ACTOR_NAME } = require("../utils/actor");
+const { publishAlertsChanged } = require("../services/alert-events.service");
+const {
+  executeIdempotentCreate,
+  IdempotencyConflictError,
+  IdempotencyValidationError,
+  requireIdempotencyKeyIfNeeded,
+} = require("../utils/api-idempotency");
 const {
   normalizeUnit,
   isSupportedUnit,
+  parseCanonicalPrice,
   parseMoneyInput,
   parseWholeQuantity,
   pricePerPiece,
-  roundMoney,
 } = require("../utils/units");
 
 function uploadBufferToCloudinary(buffer, folder = "inv_system/products") {
@@ -56,6 +65,7 @@ class ProductValidationError extends Error {
   constructor(message) {
     super(message);
     this.name = "ProductValidationError";
+    this.statusCode = 400;
   }
 }
 
@@ -68,6 +78,18 @@ function resolveProductUom(value) {
   return normalized;
 }
 
+function canonicalPriceFromBody(body, field) {
+  const flatKey = `canonical${field[0].toUpperCase()}${field.slice(1)}`;
+  if (body[flatKey] !== undefined) return body[flatKey];
+
+  const nested = body.canonicalPrices;
+  if (nested && typeof nested === "object" && Object.prototype.hasOwnProperty.call(nested, field)) {
+    return nested[field];
+  }
+
+  return undefined;
+}
+
 function resolvePricing(body) {
   const priceUnit = normalizeUnit(body.priceUnit ?? "Piece");
   if (!priceUnit || !isSupportedUnit(priceUnit)) {
@@ -77,15 +99,31 @@ function resolvePricing(body) {
   const fields = ["purchasePrice", "wholesalePrice", "retailPrice"];
   const canonical = {};
   for (const field of fields) {
-    const amount = parseMoneyInput(body[field]);
-    if (amount === null) {
-      throw new ProductValidationError(`${field} must be a finite, non-negative number`);
+    const suppliedCanonical = canonicalPriceFromBody(body, field);
+    let perPiece;
+
+    if (suppliedCanonical !== undefined) {
+      // Canonical prices from the form are authoritative. Display strings can
+      // be rounded for smaller units, so converting them back would lose data.
+      perPiece = parseCanonicalPrice(suppliedCanonical);
+      if (perPiece === null) {
+        throw new ProductValidationError(
+          `${field} canonical price must be a finite, non-negative number`
+        );
+      }
+    } else {
+      // Legacy clients still send display prices plus priceUnit.
+      const amount = parseMoneyInput(body[field]);
+      if (amount === null) {
+        throw new ProductValidationError(`${field} must be a finite, non-negative number`);
+      }
+      perPiece = pricePerPiece(amount, priceUnit);
+      if (perPiece === null) {
+        throw new ProductValidationError(`${field} could not be converted per Piece`);
+      }
     }
-    const perPiece = pricePerPiece(amount, priceUnit);
-    if (perPiece === null) {
-      throw new ProductValidationError(`${field} could not be converted per Piece`);
-    }
-    canonical[field] = roundMoney(perPiece);
+
+    canonical[field] = perPiece;
   }
 
   return { priceUnit, ...canonical };
@@ -95,6 +133,7 @@ class ConflictError extends Error {
   constructor(message) {
     super(message);
     this.name = "ConflictError";
+    this.statusCode = 409;
   }
 }
 
@@ -150,11 +189,11 @@ function buildProductMovement({
 }
 
 function handleControllerError(error, res, next) {
-  if (error instanceof ProductValidationError) {
+  if (error instanceof ProductValidationError || error instanceof IdempotencyValidationError) {
     return res.status(400).json({ message: error.message });
   }
-  if (error instanceof ConflictError) {
-    return res.status(409).json({ message: error.message });
+  if (error instanceof ConflictError || error instanceof IdempotencyConflictError) {
+    return res.status(error.statusCode || 409).json({ message: error.message, ...(error.code ? { code: error.code } : {}) });
   }
   return next(error);
 }
@@ -213,8 +252,42 @@ async function resolveProductBrand(req, brandId, legacyBrand, existing = null) {
   return { brandId: brand._id, brand: brand.name };
 }
 
+function productIdempotencyPayload(baseFields, brandInput) {
+  const expiryDate = baseFields.expiryDate;
+  return {
+    title: baseFields.title,
+    sku: baseFields.sku,
+    barcode: baseFields.barcode,
+    category: baseFields.category,
+    brandId: brandInput.brandId,
+    brand: brandInput.brand,
+    description: baseFields.description,
+    purchasePrice: baseFields.purchasePrice,
+    wholesalePrice: baseFields.wholesalePrice,
+    retailPrice: baseFields.retailPrice,
+    priceUnit: baseFields.priceUnit,
+    uom: baseFields.uom,
+    openingStock: baseFields.openingStock,
+    reorderThreshold: baseFields.reorderThreshold,
+    warehouse: baseFields.warehouse,
+    rackBay: baseFields.rackBay,
+    catalogStatus: baseFields.catalogStatus,
+    batchTracking: baseFields.batchTracking,
+    expiryDate:
+      expiryDate instanceof Date && !Number.isNaN(expiryDate.getTime())
+        ? expiryDate.toISOString()
+        : null,
+    climateControlled: baseFields.climateControlled,
+    eligibleForReturn: baseFields.eligibleForReturn,
+    halalPsqcaCertified: baseFields.halalPsqcaCertified,
+  };
+}
+
 async function createProduct(req, res, next) {
   try {
+    // AI/n8n callers must supply an Idempotency-Key before any work happens.
+    requireIdempotencyKeyIfNeeded(req);
+
     const {
       title,
       sku,
@@ -223,7 +296,6 @@ async function createProduct(req, res, next) {
       brand,
       brandId,
       description,
-      taxBracket,
       uom,
       openingStock,
       reorderThreshold,
@@ -241,16 +313,6 @@ async function createProduct(req, res, next) {
       return res.status(400).json({ message: "title, sku, and category are required" });
     }
 
-    const brandRef = await resolveProductBrand(req, brandId, brand);
-    const normalizedSku = String(sku).trim();
-    const existingSkuFilter = isTenantEnforced(req)
-      ? { sku: normalizedSku, businessId: req.auth.businessId }
-      : { sku: normalizedSku };
-    const existing = await Product.findOne(existingSkuFilter);
-    if (existing) {
-      return res.status(409).json({ message: "A product with this SKU already exists" });
-    }
-
     if (
       reorderThreshold === undefined ||
       reorderThreshold === null ||
@@ -265,31 +327,25 @@ async function createProduct(req, res, next) {
         .json({ message: "Reorder alert threshold must be 0 or greater" });
     }
 
+    const normalizedSku = String(sku).trim();
     const pricing = resolvePricing(req.body);
     const normalizedUom = resolveProductUom(uom);
-
-    let imageUrl = "";
-    let imagePublicId = "";
-    if (req.file && req.file.buffer) {
-      const uploadResult = await uploadBufferToCloudinary(req.file.buffer);
-      imageUrl = uploadResult.secure_url;
-      imagePublicId = uploadResult.public_id;
-    }
-
     const openingStockPieces = parseStockValue(openingStock);
-    const productData = {
+
+    // Everything here is a pure normalization of the request. Brand resolution
+    // and the SKU duplicate check touch the database, so they run inside the
+    // idempotent execution after the key has been claimed. That keeps retries
+    // able to replay a stored success instead of re-validating changed state.
+    const baseFields = {
       title: String(title).trim(),
       sku: normalizedSku,
       barcode: barcode ? String(barcode).trim() : "",
       category: String(category).trim(),
-      brand: brandRef.brand,
-      brandId: brandRef.brandId,
       description: description ? String(description).trim() : "",
       purchasePrice: pricing.purchasePrice,
       wholesalePrice: pricing.wholesalePrice,
       retailPrice: pricing.retailPrice,
       priceUnit: pricing.priceUnit,
-      taxBracket: taxBracket ? String(taxBracket).trim() : "",
       uom: normalizedUom,
       openingStock: openingStockPieces,
       reorderThreshold: reorderThresholdNum,
@@ -301,69 +357,126 @@ async function createProduct(req, res, next) {
       climateControlled: toBoolean(climateControlled),
       eligibleForReturn: toBoolean(eligibleForReturn),
       halalPsqcaCertified: toBoolean(halalPsqcaCertified),
-      imageUrl,
-      imagePublicId,
-      // Tenant boundary: always from auth context, never from request body.
-      ...(isTenantEnforced(req)
-        ? { businessId: req.auth.businessId, createdByUserId: req.auth.id }
-        : {}),
     };
 
-    let product;
-    try {
-      product = await runWithSession(async (session, useTransaction) => {
-        let created;
-        const compensations = [];
+    const brandInput = {
+      brandId:
+        brandId === undefined || brandId === null ? "" : String(brandId).trim(),
+      brand: normalizeBrandText(brand),
+    };
+    const requestPayload = productIdempotencyPayload(baseFields, brandInput);
 
+    return await executeIdempotentCreate({
+      req,
+      res,
+      scope: "product-create",
+      requestPayload,
+      Model: Product,
+      buildSuccessResponse: async (product) => ({
+        message: "Product created",
+        product,
+      }),
+      createResource: async (resourceId) => {
+        // Ignore the recovery resource itself so a resumed create can finish.
+        const duplicateFilter = productFilter(req, { sku: normalizedSku });
+        if (resourceId) duplicateFilter._id = { $ne: resourceId };
+        const duplicate = await Product.findOne(duplicateFilter).select("_id").lean();
+        if (duplicate) {
+          throw new ConflictError("A product with this SKU already exists");
+        }
+
+        const brandRef = await resolveProductBrand(req, brandId, brand);
+
+        // Image upload stays available to the website (multipart). AI/n8n
+        // requests send JSON with no file, so no Cloudinary call is made.
+        let uploadedImage = null;
+        if (req.file && req.file.buffer) {
+          uploadedImage = await uploadBufferToCloudinary(req.file.buffer);
+        }
+
+        const productData = {
+          ...baseFields,
+          brand: brandRef.brand,
+          brandId: brandRef.brandId,
+          imageUrl: uploadedImage ? uploadedImage.secure_url : "",
+          imagePublicId: uploadedImage ? uploadedImage.public_id : "",
+          // Tenant boundary: always from auth context, never from request body.
+          ...(isTenantEnforced(req)
+            ? { businessId: req.auth.businessId, createdByUserId: req.auth.id || null }
+            : {}),
+          ...(resourceId ? { _id: resourceId } : {}),
+        };
+
+        let product;
         try {
-          const [document] = await Product.create([productData], { session });
-          created = document;
+          product = await runWithSession(async (session, useTransaction) => {
+            let created;
+            const compensations = [];
 
-          if (openingStockPieces > 0) {
-            const movementData = buildProductMovement({
-              product: created,
-              delta: openingStockPieces,
-              previousStock: 0,
-              newStock: openingStockPieces,
-              reason: "Opening stock on product creation",
-              reference: `PRODUCT-CREATE-${created.sku}`,
-              notes: "Initial stock recorded as an immutable adjustment",
-              req,
-            });
-            const [movement] = await StockMovement.create([movementData], { session });
-            compensations.push(async () => {
-              await StockMovement.deleteOne({ _id: movement._id }, { session });
-            });
-          }
+            try {
+              const [document] = await Product.create([productData], { session });
+              created = document;
 
-          return created;
-        } catch (error) {
-          if (!useTransaction) {
-            for (const compensate of [...compensations].reverse()) {
-              try {
-                await compensate();
-              } catch (compensationError) {
-                console.error(
-                  "Failed to compensate product creation:",
-                  compensationError.message
-                );
+              if (openingStockPieces > 0) {
+                const movementData = buildProductMovement({
+                  product: created,
+                  delta: openingStockPieces,
+                  previousStock: 0,
+                  newStock: openingStockPieces,
+                  reason: "Opening stock on product creation",
+                  reference: `PRODUCT-CREATE-${created.sku}`,
+                  notes: "Initial stock recorded as an immutable adjustment",
+                  req,
+                });
+                const [movement] = await StockMovement.create([movementData], { session });
+                compensations.push(async () => {
+                  await StockMovement.deleteOne({ _id: movement._id }, { session });
+                });
               }
+
+              return created;
+            } catch (error) {
+              if (!useTransaction) {
+                for (const compensate of [...compensations].reverse()) {
+                  try {
+                    await compensate();
+                  } catch (compensationError) {
+                    console.error(
+                      "Failed to compensate product creation:",
+                      compensationError.message
+                    );
+                  }
+                }
+                if (created) {
+                  await Product.deleteOne({ _id: created._id }, { session }).catch(() => {});
+                }
+              }
+              throw error;
             }
-            if (created) {
-              await Product.deleteOne({ _id: created._id }, { session }).catch(() => {});
+          });
+        } catch (error) {
+          if (uploadedImage && uploadedImage.public_id) {
+            await destroyCloudinaryImage(uploadedImage.public_id).catch(() => {});
+          }
+          if (error?.code === 11000) {
+            // If the deterministic resource already exists, let the shared
+            // idempotency helper reconcile and replay it. Any other duplicate
+            // is a real SKU collision and must not look like a replay.
+            if (resourceId) {
+              const existingById = await Product.findOne(
+                productFilter(req, { _id: resourceId })
+              );
+              if (existingById) throw error;
             }
+            throw new ConflictError("A product with this SKU already exists");
           }
           throw error;
         }
-      });
-    } catch (error) {
-      if (imagePublicId) {
-        await destroyCloudinaryImage(imagePublicId).catch(() => {});
-      }
-      throw error;
-    }
 
-    return res.status(201).json({ message: "Product created", product });
+        publishAlertsChanged(req, "product-created");
+        return product;
+      },
+    });
   } catch (error) {
     return handleControllerError(error, res, next);
   }
@@ -441,7 +554,6 @@ async function updateProduct(req, res, next) {
       brand,
       brandId,
       description,
-      taxBracket,
       uom,
       openingStock,
       reorderThreshold,
@@ -513,7 +625,6 @@ async function updateProduct(req, res, next) {
       wholesalePrice: pricing.wholesalePrice,
       retailPrice: pricing.retailPrice,
       priceUnit: pricing.priceUnit,
-      taxBracket: taxBracket ? String(taxBracket).trim() : "",
       uom: normalizedUom,
       reorderThreshold: reorderThresholdNum,
       warehouse: warehouse ? String(warehouse).trim() : "",
@@ -624,6 +735,7 @@ async function updateProduct(req, res, next) {
       await destroyCloudinaryImage(previousPublicId);
     }
 
+    publishAlertsChanged(req, "product-updated");
     return res.status(200).json({ message: "Product updated", product: saved });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -640,6 +752,16 @@ async function deleteProduct(req, res, next) {
     const product = await findOwnedProduct(id, req);
     if (!product) {
       return res.status(404).json({ message: "Product not found" });
+    }
+
+    const [hasSaleHistory, hasPurchaseHistory] = await Promise.all([
+      SaleOrder.exists(productFilter(req, { "items.productId": product._id })),
+      Purchase.exists(productFilter(req, { "items.productId": String(product._id) })),
+    ]);
+    if (hasSaleHistory || hasPurchaseHistory) {
+      throw new ConflictError(
+        "Product has sale or purchase history and cannot be deleted"
+      );
     }
 
     const publicId = product.imagePublicId || "";
@@ -725,6 +847,7 @@ async function deleteProduct(req, res, next) {
     // Delete the Cloudinary image only after the database record is gone.
     await destroyCloudinaryImage(publicId);
 
+    publishAlertsChanged(req, "product-deleted");
     return res.status(200).json({ message: "Product deleted", id });
   } catch (error) {
     return handleControllerError(error, res, next);

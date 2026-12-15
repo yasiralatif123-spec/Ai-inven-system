@@ -11,6 +11,7 @@ type SupplierAutocompleteProps = {
   suppliers: Supplier[];
   loading: boolean;
   error: string | null;
+  disabled?: boolean;
 };
 
 const INPUT_CLASS =
@@ -23,6 +24,7 @@ export function SupplierAutocomplete({
   suppliers,
   loading,
   error,
+  disabled = false,
 }: SupplierAutocompleteProps) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -44,12 +46,14 @@ export function SupplierAutocomplete({
   }, [query, suppliers]);
 
   function selectSupplier(supplier: Supplier) {
+    if (disabled) return;
     onSelect(supplier);
     setOpen(false);
     setActiveIndex(-1);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (disabled) return;
     if (event.key === "Escape") {
       setOpen(false);
       setActiveIndex(-1);
@@ -90,28 +94,33 @@ export function SupplierAutocomplete({
         <input
           value={value}
           onChange={(event) => {
+            if (disabled) return;
             onChange(event.target.value);
             setActiveIndex(-1);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            if (disabled) return;
+            setOpen(true);
+          }}
           onBlur={() => setOpen(false)}
           onKeyDown={handleKeyDown}
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={open}
+          aria-expanded={!disabled && open}
           aria-controls={listId}
           aria-label="Supplier name"
           autoComplete="off"
           placeholder="Type a supplier name…"
-          className={`${INPUT_CLASS} cursor-text`}
+          disabled={disabled}
+          className={`${INPUT_CLASS} ${disabled ? "cursor-not-allowed opacity-70" : "cursor-text"}`}
         />
         <span className="material-symbols-outlined pointer-events-none absolute right-3 top-2.5 text-[19px] text-on-surface-variant">
           expand_more
         </span>
       </div>
 
-      {open ? (
+      {!disabled && open ? (
         <div
           id={listId}
           role="listbox"

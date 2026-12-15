@@ -21,6 +21,7 @@ import { DeleteCustomerDialog } from "./DeleteCustomerDialog";
 import { EditCustomerDialog } from "./EditCustomerDialog";
 import {
   PROFILE_BUTTON_DANGER_ICON,
+  PROFILE_BUTTON_ICON,
   PROFILE_BUTTON_PRIMARY,
   PROFILE_BUTTON_SECONDARY,
   PROFILE_CARD,
@@ -56,6 +57,7 @@ export function CustomerProfile({ customerId }: CustomerProfileProps) {
   const [creatingSale, setCreatingSale] = useState(false);
   const [paymentOrderId, setPaymentOrderId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showDossier, setShowDossier] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -208,6 +210,19 @@ export function CustomerProfile({ customerId }: CustomerProfileProps) {
             </button>
             <button
               type="button"
+              onClick={() => setShowDossier((visible) => !visible)}
+              title={showDossier ? "Hide account profile and ledger" : "Show account profile and ledger"}
+              aria-label={showDossier ? "Hide account profile and ledger" : "Show account profile and ledger"}
+              aria-expanded={showDossier}
+              aria-controls="customer-account-dossier"
+              className={PROFILE_BUTTON_ICON}
+            >
+              <span className="material-symbols-outlined text-[17px]">
+                {showDossier ? "visibility_off" : "visibility"}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={() => setDeleting(true)}
               title="Delete customer"
               aria-label="Delete customer"
@@ -234,7 +249,7 @@ export function CustomerProfile({ customerId }: CustomerProfileProps) {
       }))} active={activeTab} onChange={setActiveTab} />
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-        <div className="xl:col-span-8">
+        <div className={showDossier ? "xl:col-span-8" : "xl:col-span-12"}>
           {activeTab === "orders" || activeTab === "overview" ? (
             <CustomerOrdersLedger orders={orders} onViewOrder={handleViewOrder} />
           ) : null}
@@ -264,9 +279,11 @@ export function CustomerProfile({ customerId }: CustomerProfileProps) {
           ) : null}
         </div>
 
-        <div className="xl:sticky xl:top-4 xl:col-span-4">
-          <CustomerAccountDossier customer={customer} orders={orders} />
-        </div>
+        {showDossier ? (
+          <div id="customer-account-dossier" className="xl:sticky xl:top-4 xl:col-span-4">
+            <CustomerAccountDossier customer={customer} orders={orders} />
+          </div>
+        ) : null}
       </div>
 
       {editing ? (

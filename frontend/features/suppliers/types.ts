@@ -1,13 +1,28 @@
-export type HubKey = "" | "karachi" | "lahore" | "faisalabad" | "multan" | "rawalpindi";
-export type TaxStatus = "standard" | "exempt" | "non-filer";
+import type { OpeningBalancePaymentRecord } from "../profiles/types";
+
+export type HubKey =
+  | ""
+  | "karachi"
+  | "tandoallahyar"
+  | "hyderabad"
+  | "rawalpindi"
+  | "lahore"
+  | "quetta"
+  | "kashmir"
+  // Legacy keys kept for existing records; UI no longer offers them
+  | "faisalabad"
+  | "multan";
 export type PaymentTerms = "net-15" | "net-30" | "net-7" | "cod" | "advance";
 export type SupplierStatus = "Active" | "On Hold" | "Inactive";
 
 export type SupplierRegion =
   | "Karachi"
   | "Lahore"
-  | "Faisalabad & Multan"
-  | "Rawalpindi & KPK";
+  | "Hyderabad & Sindh"
+  | "Rawalpindi & KPK"
+  | "Balochistan"
+  | "Kashmir"
+  | "Faisalabad & Multan";
 
 export type PayableTone = "danger" | "muted" | "success";
 
@@ -21,11 +36,13 @@ export type Supplier = {
   region: SupplierRegion;
   phone: string;
   email: string;
-  taxStatus: TaxStatus;
   address: string;
   ntn: string;
   paymentTerms: PaymentTerms;
   openingBalance: number;
+  openingBalancePaid: number;
+  remainingOpeningBalance: number;
+  openingBalancePayments: OpeningBalancePaymentRecord[];
   graceDays: number;
   notes: string;
   createdBy: string;
@@ -76,7 +93,6 @@ export type CreateSupplierInput = {
   phone: string;
   email: string;
   hub: HubKey;
-  taxStatus: TaxStatus;
   address: string;
   ntn: string;
   paymentTerms: PaymentTerms;
@@ -97,11 +113,13 @@ export type SupplierDto = {
   email: string;
   hub: string;
   region: string;
-  taxStatus: TaxStatus;
   address: string;
   ntn: string;
   paymentTerms: PaymentTerms;
   openingBalance: number;
+  openingBalancePaid: number;
+  remainingOpeningBalance: number;
+  openingBalancePayments: OpeningBalancePaymentRecord[];
   graceDays: number;
   notes: string;
   status: SupplierStatus;

@@ -80,21 +80,23 @@ export function draftOrderFromSalesOrder(order: SalesOrder): DraftOrderInput {
 }
 
 export function getSalesKpis(orders: SalesOrder[]): SalesKpisData {
+  const activeOrders = orders.filter((order) => order.status !== "Cancelled");
   const todayOrders = orders.filter((order) => order.dateGroup === "today");
+  const activeTodayOrders = activeOrders.filter((order) => order.dateGroup === "today");
   const awaitingPacking = orders.filter(
     (order) => order.status === "Processing" || order.status === "Packed"
   ).length;
   const pendingAction = orders.filter((order) =>
     ["Pending Approval", "Processing", "Packed", "Credit Hold"].includes(order.status)
   ).length;
-  const pendingCollection = orders.reduce(
+  const pendingCollection = activeOrders.reduce(
     (sum, order) => sum + Math.max(order.financials.outstanding, 0),
     0
   );
   const dispatched = orders.filter((order) => order.status === "Dispatched").length;
 
   return {
-    totalSalesToday: todayOrders.reduce((sum, order) => sum + order.financials.total, 0),
+    totalSalesToday: activeTodayOrders.reduce((sum, order) => sum + order.financials.total, 0),
     todayOrders: todayOrders.length,
     awaitingPacking,
     pendingAction,

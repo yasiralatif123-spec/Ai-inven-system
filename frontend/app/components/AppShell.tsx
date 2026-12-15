@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import logo from "../../logo/stockflow-logo-transparent.webp";
+import { useState, type ReactNode } from "react";
 import { useAuth } from "../../features/auth/hooks/useAuth";
+import { useAlerts } from "../../features/alerts/hooks/useAlerts";
+import { AiAssistantDrawer } from "../../features/ai-assistant";
 
 const sidebarIcons: Record<string, ReactNode> = {
   "layout-dashboard": (
@@ -145,6 +145,8 @@ type NavItem = {
   path: string;
   badge?: string;
   danger?: boolean;
+  onClick?: () => void;
+  expanded?: boolean;
 };
 
 const mainMenu: NavItem[] = [
@@ -161,7 +163,7 @@ const mainMenu: NavItem[] = [
 
 const intelligenceMenu: NavItem[] = [
   { label: "AI Assistant", icon: "sparkles", href: "#", path: "ai-assistant" },
-  { label: "Notifications", icon: "bell", href: "#", path: "notifications", badge: "3" },
+  { label: "Notifications", icon: "bell", href: "/notifications", path: "notifications" },
 ];
 
 const systemMenu: NavItem[] = [
@@ -199,6 +201,29 @@ function NavGroup({
             >
               <SidebarIcon name={item.icon} className="h-5 w-5 shrink-0 text-error" />
               <span className="truncate">{item.label}</span>
+            </button>
+          );
+        }
+        if (item.onClick) {
+          const className = active
+            ? "group flex h-11 w-full items-center justify-between rounded-lg border-l-2 border-primary bg-primary-container pl-2.5 pr-2.5 font-body-medium text-body-medium text-primary transition duration-200 hover:bg-primary-container active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            : "group flex h-11 w-full items-center justify-between rounded-lg px-2.5 font-body-default text-body-default text-on-surface-variant transition duration-200 hover:bg-nav-hover hover:text-on-surface active:translate-y-px active:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+          return (
+            <button
+              key={item.path}
+              type="button"
+              onClick={item.onClick}
+              aria-expanded={item.expanded}
+              className={className}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <SidebarIcon
+                  name={item.icon}
+                  className={`h-5 w-5 shrink-0 ${active ? "text-primary" : "text-secondary transition-colors group-hover:text-primary"}`}
+                />
+                <span className="truncate">{item.label}</span>
+              </div>
+              {item.badge ? <span className={badgeClass}>{item.badge}</span> : null}
             </button>
           );
         }
@@ -242,7 +267,26 @@ function roleLabel(role: string | null | undefined) {
 }
 
 export function AppShell({ activePath, children }: { activePath: string; children: ReactNode }) {
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const { user, loading, logout } = useAuth();
+  const { total: alertCount } = useAlerts();
+
+  const intelligenceItems = intelligenceMenu.map((item) => {
+    if (item.path === "ai-assistant") {
+      return {
+        ...item,
+        onClick: () => setAssistantOpen(true),
+        expanded: assistantOpen,
+      };
+    }
+    if (item.path === "notifications") {
+      return {
+        ...item,
+        badge: alertCount > 0 ? String(alertCount) : undefined,
+      };
+    }
+    return item;
+  });
   const displayName = user?.name || (loading ? "Loading..." : "Signed out");
   const displayRole = roleLabel(user?.role);
   const displayId = user?.id ? `ID #${user.id.slice(-4).toUpperCase()}` : "";
@@ -251,24 +295,17 @@ export function AppShell({ activePath, children }: { activePath: string; childre
     <div className="min-h-dvh bg-page">
       <aside className="fixed left-0 top-0 z-50 flex h-dvh w-60 flex-col justify-between overflow-y-auto overscroll-contain border-r border-border bg-sidebar [scrollbar-color:var(--color-outline-variant)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant [&::-webkit-scrollbar-thumb:hover]:bg-outline">
         <div className="flex flex-col">
-          <div className="border-b border-border px-4 py-5">
-            <div className="flex px-1">
-              <Image
-                src={logo}
-                alt="StockFlow"
-                priority
-                className="h-auto w-[176px] object-contain"
-              />
-            </div>
-          </div>
           <nav className="flex flex-col gap-y-6 px-3 pb-6 pt-5">
             <NavGroup title="Main Menu" items={mainMenu} activePath={activePath} />
-            <NavGroup title="Intelligence" items={intelligenceMenu} activePath={activePath} />
+            <NavGroup title="Intelligence" items={intelligenceItems} activePath={activePath} />
             <NavGroup title="System" items={systemMenu} activePath={activePath} />
             <div className="flex flex-col gap-y-1 pt-1">
               <button
                 type="button"
-                onClick={() => void logout()}
+                onClick={() => {
+                  setAssistantOpen(false);
+                  void logout();
+                }}
                 className="group flex h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left font-body-default text-body-default text-error transition duration-200 hover:bg-error-container hover:text-on-error-container active:translate-y-px active:bg-error-container/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <SidebarIcon name="log-out" className="h-5 w-5 shrink-0 text-error" />
@@ -304,9 +341,21 @@ export function AppShell({ activePath, children }: { activePath: string; childre
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <button className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-input text-on-surface-variant transition duration-200 hover:border-primary/30 hover:bg-nav-hover hover:text-primary active:translate-y-px active:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+            <Link
+              href="/notifications"
+              aria-label={alertCount > 0 ? `Notifications, ${alertCount} alerts` : "Notifications"}
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-input text-on-surface-variant transition duration-200 hover:border-primary/30 hover:bg-nav-hover hover:text-primary active:translate-y-px active:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
               <span className="material-symbols-outlined text-[18px]">notifications</span>
-            </button>
+              {alertCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-md border border-primary/20 bg-primary px-1 font-mono-data-sm text-mono-data-sm text-on-primary"
+                >
+                  {alertCount}
+                </span>
+              ) : null}
+            </Link>
             <div className="h-6 w-px bg-border"></div>
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary">
@@ -327,6 +376,11 @@ export function AppShell({ activePath, children }: { activePath: string; childre
 
         <main className="relative min-h-dvh mx-auto w-full max-w-[1440px] bg-page px-6 pb-10 pt-20 lg:px-8">{children}</main>
       </div>
+
+      <AiAssistantDrawer
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+      />
     </div>
   );
 }

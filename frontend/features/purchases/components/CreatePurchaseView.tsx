@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "../../../app/products/types";
 import { normalizeUnit } from "../../../app/lib/units";
 import type { Supplier } from "../../suppliers/types";
-import { DEFAULT_TAX_RATE } from "../constants";
 import { usePurchaseLookups } from "../hooks/usePurchaseLookups";
 import {
   createPurchase,
@@ -23,9 +22,9 @@ import {
   purchaseBasePrice,
   purchaseSupplierToSupplier,
   purchaseUnitPrice,
-  taxRateFromBracket,
   toIsoDate,
 } from "../utils";
+import { canSavePurchaseStatus } from "../constants";
 import { CreatePurchaseHeader } from "./CreatePurchaseHeader";
 import { PurchaseContextCard } from "./PurchaseContextCard";
 import { PurchaseItemsTable } from "./PurchaseItemsTable";
@@ -49,7 +48,6 @@ function createRow(): PurchaseLineItem {
     basePrice: 0,
     unitPrice: 0,
     discount: 0,
-    taxRate: DEFAULT_TAX_RATE,
   };
 }
 
@@ -89,8 +87,9 @@ export function CreatePurchaseView() {
   const editId = searchParams.get("edit");
   const supplierIdParam = searchParams.get("supplierId");
   const productIdParam = searchParams.get("product");
-    const stockParam = searchParams.get("stock");
+  const stockParam = searchParams.get("stock");
   const lowStockParam = searchParams.get("lowStock");
+  const quantityParam = searchParams.get("quantity");
   const { suppliers, products, suppliersLoading, productsLoading, error: lookupError } =
     usePurchaseLookups();
 
@@ -226,7 +225,6 @@ export function CreatePurchaseView() {
               basePrice: item.basePrice,
               unitPrice: item.unitPrice,
               discount: item.discount || 0,
-              taxRate: item.taxRate,
             };
           })
         );
@@ -267,20 +265,26 @@ export function CreatePurchaseView() {
     return suppliers.find((supplier) => supplier.id === selectedSupplier.id) || selectedSupplier;
   }, [selectedSupplier, suppliers]);
 
-  // Arriving from a dashboard low-stock alert preloads that product into the
-  // first line. Unit price stays at 0 in the form; totals and the saved record
-  // still use the authoritative product purchase price.
+  // Arriving from a dashboard or notification stock alert preloads that product
+  // into the first line. Unit price stays at 0 in the form; totals and the saved
+  // record still use the authoritative product purchase price.
   useEffect(() => {
     if (editId || !productIdParam || lowStockPrefillRef.current || products.length === 0) return;
 
     const product = products.find((candidate) => candidate._id === productIdParam);
     if (!product) return;
 
-        const parsedStock = Number(stockParam);
+    const parsedStock = Number(stockParam);
     const stock =
       stockParam !== null && Number.isFinite(parsedStock)
         ? Math.max(parsedStock, 0)
         : availableStock(product);
+
+    const parsedQuantity = Number(quantityParam);
+    const suggestedQuantity =
+      quantityParam !== null && Number.isFinite(parsedQuantity)
+        ? Math.max(Math.trunc(parsedQuantity), 0)
+        : 0;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -294,14 +298,13 @@ export function CreatePurchaseView() {
           productId: product._id,
           name: product.title,
           sku: product.sku,
-          quantity: first.quantity || 0,
+          quantity: first.quantity || suggestedQuantity,
           availableStock: stock,
           lowStock: lowStockParam === "1",
           basePrice: purchaseBasePrice(product),
           priceBasis: "catalog",
           unitPrice: purchaseUnitPrice(product, normalizeUnit(product.uom) || "Carton"),
           unit: normalizeUnit(product.uom) || "Carton",
-          taxRate: taxRateFromBracket(product.taxBracket),
         };
         return [prefilled, ...current.slice(1)];
       });
@@ -311,7 +314,15 @@ export function CreatePurchaseView() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [editId, productIdParam, stockParam, lowStockParam, products, activeSupplier]);
+  }, [
+    editId,
+    productIdParam,
+    stockParam,
+    lowStockParam,
+    quantityParam,
+    products,
+    activeSupplier,
+  ]);
 
   // Supplier prefill is separate from the line-item values above. Suppliers and
   // products load in parallel, so waiting for both here avoids a race where the
@@ -410,7 +421,6 @@ export function CreatePurchaseView() {
       row.priceBasis = "catalog";
       row.unitPrice = purchaseUnitPrice(product, unit);
       row.unit = unit;
-      row.taxRate = taxRateFromBracket(product.taxBracket);
     }
     setItems((current) => [...current, row]);
   }
@@ -424,7 +434,6 @@ export function CreatePurchaseView() {
       quantity: 0,
       lowStock: false,
       unit: normalizeUnit(product.uom) || "Carton",
-      taxRate: taxRateFromBracket(product.taxBracket),
     });
   }
 
@@ -478,7 +487,6 @@ export function CreatePurchaseView() {
             unitPrice: 0,
             unit: "Carton",
             priceBasis: "manual",
-            taxRate: DEFAULT_TAX_RATE,
           };
         }
 
@@ -554,6 +562,56 @@ export function CreatePurchaseView() {
   }
 
   async function save(nextStatus: CreatePurchaseStatus = status) {
+    // Prevent invalid transitions in edit mode (UI guard; backend remains authoritative)
+    if (editingPurchase) {
+      const current = editingPurchase.status;
+      if (current === "Cancelled") {
+        setError("Cancelled purchases cannot be edited.");
+        return;
+      }
+      if ((current === "Partially Received" || current === "Received") && nextStatus !== current) {
+        setError("Received purchases cannot change status from the form. Use Receive Goods or Cancel.");
+        return;
+      }
+
+      // D2/D7/D8: after any received stock, lock supplier and all line-item scope/pricing.
+      if (stockLocked) {
+        if (selectedSupplier?.id !== editingPurchase.supplier.id) {
+          setError("Supplier cannot be changed after goods have been received.");
+          return;
+        }
+        if (items.length !== editingPurchase.items.length) {
+          setError("Products cannot be added or removed after goods have been received.");
+          return;
+        }
+        for (let i = 0; i < items.length; i += 1) {
+          const row = items[i];
+          const original = editingPurchase.items[i];
+          if (!original) {
+            setError("Products cannot be added or removed after goods have been received.");
+            return;
+          }
+          const sameIdentity =
+            (row.id && original.id ? row.id === original.id : row.itemIndex === i) &&
+            String(row.productId || "") === String(original.productId || "") &&
+            String(row.name || "").trim() === String(original.name || "").trim() &&
+            String(row.sku || "").trim() === String(original.sku || "").trim();
+          const sameQty =
+            Number(row.quantity) === Number(original.quantity) &&
+            String(row.unit || "") === String(original.unit || "");
+          const samePricing =
+            Number(row.unitPrice) === Number(original.unitPrice) &&
+            Number(row.discount || 0) === Number(original.discount || 0);
+          if (!sameIdentity || !sameQty || !samePricing) {
+            setError(
+              "After goods are received, supplier, products, units, quantities, prices, and discounts are locked. Only invoice, expected delivery, notes, and freight can be edited."
+            );
+            return;
+          }
+        }
+      }
+    }
+
     const validationError = validate();
     if (validationError) {
       setError(validationError);
@@ -588,7 +646,6 @@ export function CreatePurchaseView() {
           basePrice: item.basePrice ?? 0,
           unitPrice: item.unitPrice,
           discount: item.discount,
-          taxRate: item.taxRate,
         })),
       };
 
@@ -615,6 +672,16 @@ export function CreatePurchaseView() {
     }
   }
 
+  const stockLocked = Boolean(
+    editingPurchase?.items.some(
+      (item) =>
+        (Number(item.receivedBaseQuantity) || 0) > 0 || (Number(item.receivedQuantity) || 0) > 0
+    )
+  );
+  const isReadOnlyStatus = editingPurchase
+    ? !canSavePurchaseStatus(editingPurchase.status as CreatePurchaseStatus)
+    : false;
+
   return (
     <div className="flex flex-col gap-5 pb-10">
       <CreatePurchaseHeader
@@ -627,6 +694,11 @@ export function CreatePurchaseView() {
         onSaveDraft={() => save("Draft")}
         onSavePurchase={() => save(status)}
       />
+      {isReadOnlyStatus ? (
+        <p className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body-dense text-body-dense text-on-surface-variant">
+          This purchase is {editingPurchase?.status}. Status and receipt-derived fields are managed by the receiving/cancellation workflow.
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-5 pt-1">
         <PurchaseContextCard
@@ -637,6 +709,7 @@ export function CreatePurchaseView() {
           suppliers={suppliers}
           suppliersLoading={suppliersLoading}
           supplierError={lookupError}
+          supplierLocked={stockLocked}
           purchaseDate={purchaseDate}
           onPurchaseDateChange={handlePurchaseDateChange}
           expectedDelivery={expectedDelivery}
@@ -655,6 +728,7 @@ export function CreatePurchaseView() {
           onRemoveItem={handleRemoveItem}
           onAddItem={() => addProductRow()}
           onBarcodeScan={handleBarcodeScan}
+          stockLocked={stockLocked}
         />
 
         <PurchaseSummaryCard

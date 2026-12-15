@@ -11,6 +11,8 @@ const supplierRoutes = require("./routes/supplier.routes");
 const customerRoutes = require("./routes/customer.routes");
 const purchaseRoutes = require("./routes/purchase.routes");
 const brandRoutes = require("./routes/brand.routes");
+const alertRoutes = require("./routes/alert.routes");
+const aiAssistantRoutes = require("./routes/ai-assistant.routes");
 const errorHandler = require("./middlewares/error.middleware");
 const { checkOrigin } = require("./middlewares/origin.middleware");
 
@@ -58,6 +60,8 @@ app.use("/api/suppliers", supplierRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/purchases", purchaseRoutes);
 app.use("/api/brands", brandRoutes);
+app.use("/api/alerts", alertRoutes);
+app.use("/api/ai-assistant", aiAssistantRoutes);
 
 app.use(errorHandler);
 

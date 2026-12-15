@@ -6,7 +6,6 @@ import type { Product } from "../../../app/products/types";
 import { UNIT_OPTIONS } from "../constants";
 import type { PurchaseLineItem } from "../types";
 import {
-  calculateLineTax,
   calculateLineTotal,
   formatUnitPrice,
   priceUnitLabel,
@@ -24,6 +23,8 @@ type PurchaseItemsTableProps = {
   onRemoveItem: (rowId: string) => void;
   onAddItem: () => void;
   onBarcodeScan: (code: string) => void;
+  // D2/D7/D8: once any base piece is received, lock supplier-linked item scope and pricing.
+  stockLocked?: boolean;
 };
 
 const CELL_INPUT_CLASS =
@@ -39,6 +40,7 @@ export function PurchaseItemsTable({
   onRemoveItem,
   onAddItem,
   onBarcodeScan,
+  stockLocked = false,
 }: PurchaseItemsTableProps) {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanValue, setScanValue] = useState("");
@@ -66,15 +68,20 @@ export function PurchaseItemsTable({
         </div>
         <button
           type="button"
-          onClick={() => setScanOpen((current) => !current)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-body-medium text-body-medium text-primary transition duration-200 hover:bg-primary-container/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={() => {
+            if (stockLocked) return;
+            setScanOpen((current) => !current);
+          }}
+          disabled={stockLocked}
+          title={stockLocked ? "Products are locked after goods have been received." : undefined}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-body-medium text-body-medium text-primary transition duration-200 hover:bg-primary-container/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span className="material-symbols-outlined text-[17px]">qr_code_scanner</span>
           <span>{scanOpen ? "Close barcode scan" : "+ Bulk scan barcode"}</span>
         </button>
       </div>
 
-      {scanOpen ? (
+      {!stockLocked && scanOpen ? (
         <div className="flex flex-wrap items-center gap-3 border-b border-outline-variant/70 bg-surface-container-low px-5 py-3">
           <input
             value={scanValue}
@@ -108,7 +115,6 @@ export function PurchaseItemsTable({
               <th className="w-28 px-3 py-3 font-medium">Unit</th>
               <th className="w-32 px-3 py-3 text-right font-medium">Unit Price</th>
               <th className="w-28 px-3 py-3 text-right font-medium">Discount</th>
-              <th className="w-32 px-3 py-3 font-medium">Tax (GST)</th>
               <th className="w-36 px-4 py-3 text-right font-medium">Line Total (Rs.)</th>
               <th className="w-9 py-3 pl-1 pr-5" />
             </tr>
@@ -116,7 +122,6 @@ export function PurchaseItemsTable({
           <tbody className="divide-y divide-border/70 font-body-default text-body-default text-on-surface">
             {items.map((item, index) => {
               const invalidQuantity = item.quantity < 0;
-              const lineTax = calculateLineTax(item);
               const lineTotal = calculateLineTotal(item);
               const product = products.find((candidate) => candidate._id === item.productId) || null;
                             
@@ -131,19 +136,24 @@ export function PurchaseItemsTable({
                     <div className="flex flex-col gap-1.5">
                       <ProductPicker
                         value={item.name}
-                        onChange={(value) =>
+                        onChange={(value) => {
+                          if (stockLocked) return;
                           onItemChange(item.rowId, {
                             name: value,
                             productId: "",
                             sku: "",
                             priceBasis: "manual",
-                          })
-                        }
-                        onProductSelect={(product) => onProductSelect(item.rowId, product)}
+                          });
+                        }}
+                        onProductSelect={(product) => {
+                          if (stockLocked) return;
+                          onProductSelect(item.rowId, product);
+                        }}
                         products={products}
                         loading={productsLoading}
                         emptyMessage={emptyProductsMessage}
                         ariaLabel={`Product for line ${index + 1}`}
+                        disabled={stockLocked}
                       />
                       <span className="font-mono-data text-mono-data text-on-surface-variant">
                         {item.sku || "Manual item - no SKU"}
@@ -165,13 +175,15 @@ export function PurchaseItemsTable({
                       min={0}
                       step="1"
                       value={item.quantity}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        if (stockLocked) return;
                         onItemChange(item.rowId, {
                           quantity: Math.max(Number(event.target.value) || 0, 0),
-                        })
-                      }
+                        });
+                      }}
                       aria-label={`Quantity for line ${index + 1}`}
-                      className={CELL_INPUT_CLASS}
+                      disabled={stockLocked}
+                      className={`${CELL_INPUT_CLASS} ${stockLocked ? "cursor-not-allowed opacity-70" : ""}`}
                     />
                     <span className="mt-1 block font-body-dense text-body-dense text-on-surface-variant">
                       {toBasePieces(item.quantity, item.unit)} pcs
@@ -180,9 +192,13 @@ export function PurchaseItemsTable({
                   <td className="px-3 py-4">
                     <select
                       value={item.unit}
-                      onChange={(event) => onItemChange(item.rowId, { unit: event.target.value })}
+                      onChange={(event) => {
+                        if (stockLocked) return;
+                        onItemChange(item.rowId, { unit: event.target.value });
+                      }}
                       aria-label={`Unit for line ${index + 1}`}
-                      className="h-9 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 font-body-dense text-body-dense text-on-surface outline-none transition duration-200 hover:border-border focus:border-primary focus:ring-2 focus:ring-primary"
+                      disabled={stockLocked}
+                      className={`h-9 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 font-body-dense text-body-dense text-on-surface outline-none transition duration-200 hover:border-border focus:border-primary focus:ring-2 focus:ring-primary ${stockLocked ? "cursor-not-allowed opacity-70" : ""}`}
                     >
                       {Array.from(new Set([UNIT_OPTIONS, item.unit].flat().filter(Boolean))).map(
                         (unit) => (
@@ -212,16 +228,19 @@ export function PurchaseItemsTable({
                       <div className="flex flex-col items-end gap-1">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min={0}
-                          step="1"
+                          step="0.01"
                           value={item.unitPrice}
-                          onChange={(event) =>
+                          onChange={(event) => {
+                            if (stockLocked) return;
                             onItemChange(item.rowId, {
                               unitPrice: Math.max(Number(event.target.value) || 0, 0),
-                            })
-                          }
+                            });
+                          }}
                           aria-label={`Unit price for line ${index + 1}`}
-                          className={CELL_INPUT_CLASS}
+                          disabled={stockLocked}
+                          className={`${CELL_INPUT_CLASS} ${stockLocked ? "cursor-not-allowed opacity-70" : ""}`}
                         />
                         <span className="font-body-dense text-body-dense text-on-surface-variant">
                           / {priceUnitLabel(item.unit)} (manual)
@@ -232,27 +251,20 @@ export function PurchaseItemsTable({
                   <td className="px-3 py-4">
                     <input
                       type="number"
+                      inputMode="decimal"
                       min={0}
-                      step="1"
+                      step="0.01"
                       value={item.discount}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        if (stockLocked) return;
                         onItemChange(item.rowId, {
                           discount: Math.max(Number(event.target.value) || 0, 0),
-                        })
-                      }
+                        });
+                      }}
                       aria-label={`Discount for line ${index + 1}`}
-                      className={CELL_INPUT_CLASS}
+                      disabled={stockLocked}
+                      className={`${CELL_INPUT_CLASS} ${stockLocked ? "cursor-not-allowed opacity-70" : ""}`}
                     />
-                  </td>
-                  <td className="px-3 py-4">
-                    <div className="flex flex-col gap-1">
-                      <span className="font-mono-data text-mono-data leading-tight text-on-surface">
-                        {item.taxRate}% GST
-                      </span>
-                      <span className="font-body-dense text-body-dense text-on-surface-variant">
-                        Rs. {lineTax.toLocaleString("en-PK")}
-                      </span>
-                    </div>
                   </td>
                   <td className="px-4 py-4 text-right">
                     <span
@@ -266,9 +278,14 @@ export function PurchaseItemsTable({
                   <td className="py-4 pl-1 pr-5 text-center">
                     <button
                       type="button"
-                      onClick={() => onRemoveItem(item.rowId)}
+                      onClick={() => {
+                        if (stockLocked) return;
+                        onRemoveItem(item.rowId);
+                      }}
                       aria-label={`Remove line ${index + 1}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition duration-200 hover:bg-error-container/40 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      disabled={stockLocked}
+                      title={stockLocked ? "Products are locked after goods have been received." : undefined}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition duration-200 hover:bg-error-container/40 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <span className="material-symbols-outlined text-[18px]">close</span>
                     </button>
@@ -283,14 +300,21 @@ export function PurchaseItemsTable({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/70 bg-surface-container-low px-5 py-3.5">
         <button
           type="button"
-          onClick={onAddItem}
-          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 font-body-medium text-body-medium text-primary transition duration-200 hover:bg-primary-container/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={() => {
+            if (stockLocked) return;
+            onAddItem();
+          }}
+          disabled={stockLocked}
+          title={stockLocked ? "Products are locked after goods have been received." : undefined}
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 font-body-medium text-body-medium text-primary transition duration-200 hover:bg-primary-container/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span className="material-symbols-outlined text-[18px]">add_circle</span>
           <span>+ Add another product</span>
         </button>
         <span className="font-body-dense text-body-dense text-on-surface-variant">
-          Press [Tab] across cells or [Enter] to add from the product list
+          {stockLocked
+            ? "Products, quantities, prices, and discounts are locked after goods have been received."
+            : "Press [Tab] across cells or [Enter] to add from the product list"}
         </span>
       </div>
     </div>

@@ -13,6 +13,7 @@ type ProductPickerProps = {
   loading: boolean;
   ariaLabel: string;
   emptyMessage?: string;
+  disabled?: boolean;
 };
 
 type DropdownPosition = {
@@ -33,6 +34,7 @@ export function ProductPicker({
   loading,
   ariaLabel,
   emptyMessage = "No products available for this supplier.",
+  disabled = false,
 }: ProductPickerProps) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -92,12 +94,14 @@ export function ProductPicker({
   }, [products, query]);
 
   function selectProduct(product: Product) {
+    if (disabled) return;
     onProductSelect(product);
     setOpen(false);
     setActiveIndex(-1);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (disabled) return;
     if (event.key === "Escape") {
       setOpen(false);
       setActiveIndex(-1);
@@ -129,36 +133,43 @@ export function ProductPicker({
         ref={inputRef}
         value={value}
         onChange={(event) => {
+          if (disabled) return;
           onChange(event.target.value);
           setActiveIndex(-1);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (disabled) return;
+          setOpen(true);
+        }}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
         placeholder="Product / SKU"
         aria-label={ariaLabel}
         role="combobox"
         aria-autocomplete="list"
-        aria-expanded={open}
+        aria-expanded={!disabled && open}
         aria-controls={listId}
         autoComplete="off"
-        className={`${INPUT_CLASS} pr-9`}
+        disabled={disabled}
+        className={`${INPUT_CLASS} pr-9 ${disabled ? "cursor-not-allowed opacity-70" : ""}`}
       />
       <button
         type="button"
         aria-label="Show products"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
+          if (disabled) return;
           inputRef.current?.focus();
           setOpen(true);
         }}
-        className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-md text-on-surface-variant transition duration-200 hover:bg-row-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        disabled={disabled}
+        className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-md text-on-surface-variant transition duration-200 hover:bg-row-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className="material-symbols-outlined text-[16px]">expand_more</span>
       </button>
 
-      {open && position && typeof document !== "undefined"
+      {!disabled && open && position && typeof document !== "undefined"
         ? createPortal(
             <div
               id={listId}

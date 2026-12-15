@@ -3,6 +3,67 @@ import type { StockStatus } from "../../app/inventory/data";
 
 export type SalesPeriod = "daily" | "weekly" | "monthly" | "custom";
 
+export type SaleSummaryRange = "today" | "yesterday" | "last7" | "thisMonth" | "custom";
+
+export type SaleSummaryTrendPoint = {
+  date: string;
+  totalSales: number;
+  netSales: number;
+  totalOrders: number;
+  totalCost: number | null;
+  totalProfit: number | null;
+};
+
+export type SaleSummaryTopProduct = {
+  productId: string | null;
+  sku: string;
+  name: string;
+  quantity: number;
+  salesValue: number;
+};
+
+export type SaleSummaryResponse = {
+  range: SaleSummaryRange;
+  startDate: string;
+  endDate: string;
+  timezone: string;
+  totalSales: number;
+  netSales: number;
+  totalCost: number | null;
+  totalProfit: number | null;
+  totalOrders: number;
+  cancelledOrders: number;
+  outstanding: number;
+  profitEligibleOrders: number;
+  profitCoveragePct: number;
+  trend: SaleSummaryTrendPoint[];
+  topProducts: SaleSummaryTopProduct[];
+};
+
+export type SaleSummaryKpis = {
+  totalSales: number;
+  netSales: number;
+  totalCost: number | null;
+  totalProfit: number | null;
+  totalOrders: number;
+  cancelledOrders: number;
+  outstanding: number;
+  profitEligibleOrders: number;
+  profitCoveragePct: number;
+};
+
+export type SaleSummaryBucket = {
+  key: string;
+  label: string;
+  shortLabel: string;
+  totalSales: number;
+  netSales: number;
+  totalOrders: number;
+  totalCost: number | null;
+  totalProfit: number | null;
+  isCurrent: boolean;
+};
+
 export type SalesBucket = {
   key: string;
   label: string;

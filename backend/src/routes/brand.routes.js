@@ -1,5 +1,6 @@
 const express = require("express");
 const { enforceTenantAuth } = require("../middlewares/enforcement.middleware");
+const { enforceTenantAuthOrN8n } = require("../middlewares/n8n-auth.middleware");
 const {
   listBrands,
   getBrandById,
@@ -10,12 +11,10 @@ const {
 
 const router = express.Router();
 
-router.use(enforceTenantAuth);
-
-router.get("/", listBrands);
-router.post("/", createBrand);
-router.patch("/:id/status", updateBrandStatus);
-router.get("/:id", getBrandById);
-router.put("/:id", updateBrand);
+router.get("/", enforceTenantAuthOrN8n, listBrands);
+router.post("/", enforceTenantAuth, createBrand);
+router.patch("/:id/status", enforceTenantAuth, updateBrandStatus);
+router.get("/:id", enforceTenantAuth, getBrandById);
+router.put("/:id", enforceTenantAuth, updateBrand);
 
 module.exports = router;

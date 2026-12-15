@@ -1,17 +1,45 @@
+import { apiFetch } from "../../../app/lib/api";
 import { fetchInventoryProducts, fetchStockMovements } from "../../../app/inventory/services/inventory.service";
 import { fetchSaleOrders } from "../../sales-orders/services/sale-order.service";
 import { fetchSuppliers } from "../../suppliers/services/supplier.service";
-import type { DashboardSnapshot, SalesPeriod } from "../types";
+import type { DashboardSnapshot, SaleSummaryResponse, SaleSummaryRange, SalesPeriod } from "../types";
 import {
   getActivityItems,
   getDashboardKpis,
   getLowStockRows,
+  getOrderTotals,
   getRecentOrders,
   getSalesBuckets,
   summarizeBuckets,
 } from "../utils";
 
 const PERIODS: SalesPeriod[] = ["daily", "weekly", "monthly", "custom"];
+
+async function readJson(response: Response) {
+  return response.json().catch(() => ({}));
+}
+
+function assertOk(response: Response, data: { message?: string }, fallback: string) {
+  if (!response.ok) {
+    throw new Error(data?.message || fallback);
+  }
+}
+
+export async function fetchSaleOrderSummary(
+  range: SaleSummaryRange,
+  startDate?: string,
+  endDate?: string
+): Promise<SaleSummaryResponse> {
+  const params = new URLSearchParams({ range });
+  if (range === "custom" && startDate && endDate) {
+    params.set("startDate", startDate);
+    params.set("endDate", endDate);
+  }
+  const response = await apiFetch(`/api/sale-orders/summary?${params.toString()}`);
+  const data = await readJson(response);
+  assertOk(response, data, "Failed to load sales summary");
+  return data as SaleSummaryResponse;
+}
 
 export async function fetchDashboardSnapshot(now = new Date()): Promise<DashboardSnapshot> {
   const [products, movements, orders, suppliers] = await Promise.all([
@@ -37,26 +65,12 @@ export async function fetchDashboardSnapshot(now = new Date()): Promise<Dashboar
     {} as DashboardSnapshot["chartSummaries"]
   );
 
-  const today = now.toDateString();
-  const todayOrders = orders.filter((order) => new Date(order.createdAt).toDateString() === today);
-  const outstandingOrders = orders.filter(
-    (order) => Number(order.financials.outstanding) > 0
-  );
-
   return {
     kpis: getDashboardKpis(products, orders, now),
     charts,
     chartSummaries,
     recentOrders: getRecentOrders(orders),
-    orderTotals: {
-      today: todayOrders.length,
-      all: orders.length,
-      outstanding: outstandingOrders.reduce(
-        (sum, order) => sum + Number(order.financials.outstanding || 0),
-        0
-      ),
-      outstandingCount: outstandingOrders.length,
-    },
+    orderTotals: getOrderTotals(orders, now),
     lowStock: getLowStockRows(products),
     activity: getActivityItems(products, movements, orders, suppliers, now),
     sources: {

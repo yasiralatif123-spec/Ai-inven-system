@@ -4,6 +4,7 @@ const StockMovement = require("../models/StockMovement");
 const { tenantFilter, findOwned } = require("../utils/tenant");
 const { runWithSession } = require("../utils/db");
 const { resolveActorName } = require("../utils/actor");
+const { publishAlertsChanged } = require("../services/alert-events.service");
 const {
   normalizeUnit,
   toBasePiecesStrict,
@@ -167,6 +168,7 @@ async function adjustStock(req, res, next) {
       });
     }
 
+    publishAlertsChanged(req, "stock-adjusted");
     return res.status(201).json({
       message: "Stock adjusted successfully",
       product: await Product.findOne(scopedFilter(req, { _id: id })),
@@ -333,6 +335,7 @@ async function deleteStockMovement(req, res, next) {
       });
     }
 
+    publishAlertsChanged(req, "stock-movement-deleted");
     return res.status(200).json({
       message: "Stock adjustment reversed",
       product: await Product.findOne(scopedFilter(req, { _id: movement.product })),

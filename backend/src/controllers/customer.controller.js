@@ -1,8 +1,23 @@
 const mongoose = require("mongoose");
 const Customer = require("../models/Customer");
+const SaleOrder = require("../models/SaleOrder");
 const { tenantFilter } = require("../utils/tenant");
 const { resolveActorName } = require("../utils/actor");
 const { withAuthoritativeCustomerFinancials } = require("../utils/financials");
+const { parseMoneyInput } = require("../utils/units");
+const { publishAlertsChanged } = require("../services/alert-events.service");
+const {
+  recordOpeningBalancePayment,
+  OpeningBalancePaymentValidationError,
+  OpeningBalancePaymentConflictError,
+  OpeningBalancePaymentNotFoundError,
+} = require("../utils/opening-balance-payments");
+const {
+  executeIdempotentCreate,
+  IdempotencyConflictError,
+  IdempotencyValidationError,
+  requireIdempotencyKeyIfNeeded,
+} = require("../utils/api-idempotency");
 
 function isTenantEnforced(req) {
   return req.tenantEnforced === true && Boolean(req.auth?.businessId);
@@ -25,13 +40,17 @@ async function customerResponse(customer, req) {
 }
 
 const CITIES = {
-  Lahore: "Lahore (Central Punjab Hub)",
-  Karachi: "Karachi (Sindh Port Operations)",
-  Rawalpindi: "Rawalpindi / Islamabad (Capital Territory)",
+  Karachi: "Karachi",
+  "Tando Allahyar": "Tando Allahyar",
+  Hyderabad: "Hyderabad",
+  Rawalpindi: "Rawalpindi",
+  Lahore: "Lahore",
+  Quetta: "Quetta",
+  Kashmir: "Kashmir",
+  // Legacy accepted values (kept for existing records; UI no longer offers them)
   Faisalabad: "Faisalabad (Textile Grid)",
   Multan: "Multan (South Punjab Zone)",
   Peshawar: "Peshawar (KP Northern Hub)",
-  Quetta: "Quetta (Balochistan Distribution)",
   Gujranwala: "Gujranwala (Industrial Belt)",
   Sialkot: "Sialkot (Export Processing)",
 };
@@ -48,7 +67,16 @@ const ROUTES = {
 const CUSTOMER_TYPES = ["Wholesale", "Retailer", "Distributor", "Other"];
 const STATUSES = ["Active", "Inactive", "Blocked"];
 const PAYMENT_TERMS = ["cod", "7days", "15days", "30days", "45days"];
+const CUSTOM_PAYMENT_TERMS_PATTERN = /^custom_(\d+)$/;
 const GRACE_PERIODS = ["none", "3days", "5days", "7days"];
+
+function isValidCustomerPaymentTerms(value) {
+  if (PAYMENT_TERMS.includes(value)) return true;
+  const match = CUSTOM_PAYMENT_TERMS_PATTERN.exec(String(value || ""));
+  if (!match) return false;
+  const days = Number(match[1]);
+  return Number.isInteger(days) && days >= 1 && days <= 365;
+}
 
 class ValidationError extends Error {
   constructor(message) {
@@ -138,12 +166,15 @@ function buildCustomerChanges(body, req = null) {
 
   const paymentTerms = cleanString(body.paymentTerms);
   if (!paymentTerms) throw new ValidationError("Payment terms is required");
-  if (!PAYMENT_TERMS.includes(paymentTerms)) throw new ValidationError("Invalid payment terms");
+  if (!isValidCustomerPaymentTerms(paymentTerms))
+    throw new ValidationError("Invalid payment terms");
 
-  const creditLimit = parseNumber(body.creditLimit, {
-    message: "Trade credit limit is required",
-  });
-  if (creditLimit < 0) throw new ValidationError("Trade credit limit cannot be negative");
+  const creditLimit = parseMoneyInput(body.creditLimit);
+  if (creditLimit === null) {
+    throw new ValidationError(
+      "Trade credit limit must be a finite, non-negative number"
+    );
+  }
 
   const openingBalance = parseNumber(body.openingBalance, { fallback: 0 });
   if (openingBalance < 0) throw new ValidationError("Opening balance cannot be negative");
@@ -183,13 +214,19 @@ function buildCustomerChanges(body, req = null) {
     orders: 0,
     totalPurchases: 0,
     outstanding: openingBalance,
-    createdBy: resolveActorName(req),
+    createdBy: req?.auth?.source === "n8n-service" ? "n8n-service" : resolveActorName(req),
   };
 }
 
 function handleControllerError(error, res, next) {
-  if (error instanceof ValidationError) {
+  if (error instanceof ValidationError || error instanceof OpeningBalancePaymentValidationError || error instanceof IdempotencyValidationError) {
     return res.status(400).json({ message: error.message });
+  }
+  if (error instanceof OpeningBalancePaymentConflictError || error instanceof IdempotencyConflictError) {
+    return res.status(error.statusCode || 409).json({ message: error.message, code: error.code });
+  }
+  if (error instanceof OpeningBalancePaymentNotFoundError) {
+    return res.status(404).json({ message: error.message });
   }
   return next(error);
 }
@@ -258,30 +295,74 @@ async function getCustomerByCode(req, res, next) {
   }
 }
 
+function customerIdempotencyPayload(changes) {
+  return {
+    name: changes.name,
+    businessName: changes.businessName,
+    phone: changes.phone,
+    altPhone: changes.altPhone,
+    email: changes.email,
+    city: changes.city,
+    address: changes.address,
+    customerType: changes.customerType,
+    status: changes.status,
+    route: changes.route,
+    ntn: changes.ntn,
+    creditLimit: changes.creditLimit,
+    paymentTerms: changes.paymentTerms,
+    openingBalance: changes.openingBalance,
+    gracePeriod: changes.gracePeriod,
+    notes: changes.notes,
+  };
+}
+
 async function createCustomer(req, res, next) {
   try {
+    requireIdempotencyKeyIfNeeded(req);
     const changes = buildCustomerChanges(req.body || {}, req);
-    let customer;
+    const requestPayload = customerIdempotencyPayload(changes);
 
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      try {
-        customer = await Customer.create({
-          ledgerCode: await generateLedgerCode(req),
-          ...changes,
-          ...(isTenantEnforced(req)
-            ? { businessId: req.auth.businessId, createdByUserId: req.auth.id }
-            : {}),
-        });
-        break;
-      } catch (error) {
-        if (error?.code === 11000 && attempt < 4) continue;
-        throw error;
-      }
-    }
+    return await executeIdempotentCreate({
+      req,
+      res,
+      scope: "customer-create",
+      requestPayload,
+      Model: Customer,
+      buildSuccessResponse: async (customer) => ({
+        message: "Customer created",
+        customer: await customerResponse(customer, req),
+      }),
+      createResource: async (resourceId) => {
+        let customer;
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          try {
+            customer = await Customer.create({
+              ...(resourceId ? { _id: resourceId } : {}),
+              ledgerCode: await generateLedgerCode(req),
+              ...changes,
+              ...(isTenantEnforced(req)
+                ? {
+                    businessId: req.auth.businessId,
+                    createdByUserId: req.auth.id || null,
+                  }
+                : { createdByUserId: null }),
+            });
+            break;
+          } catch (error) {
+            if (error?.code === 11000) {
+              if (resourceId) {
+                const existingById = await Customer.findOne(scopedFilter(req, { _id: resourceId }));
+                if (existingById) throw error;
+              }
+              if (attempt < 4) continue;
+            }
+            throw error;
+          }
+        }
 
-    return res.status(201).json({
-      message: "Customer created",
-      customer: await customerResponse(customer, req),
+        publishAlertsChanged(req, "customer-created");
+        return customer;
+      },
     });
   } catch (error) {
     return handleControllerError(error, res, next);
@@ -300,12 +381,15 @@ async function updateCustomer(req, res, next) {
       return res.status(404).json({ message: "Customer not found" });
     }
 
+    const body = req.body || {};
+    const hasPaymentTerms = Object.prototype.hasOwnProperty.call(body, "paymentTerms");
     const merged = {
       ...existing,
-      ...(req.body || {}),
+      ...body,
       ledgerCode: existing.ledgerCode,
-      creditLimit: existing.creditLimit,
-      paymentTerms: existing.paymentTerms,
+      creditLimit:
+        body.creditLimit === undefined ? existing.creditLimit : body.creditLimit,
+      paymentTerms: hasPaymentTerms ? body.paymentTerms : existing.paymentTerms,
       openingBalance: existing.openingBalance,
       gracePeriod: existing.gracePeriod,
       createdBy: existing.createdBy,
@@ -325,8 +409,56 @@ async function updateCustomer(req, res, next) {
       return res.status(404).json({ message: "Customer not found" });
     }
 
+    publishAlertsChanged(req, "customer-updated");
     return res.status(200).json({
       message: "Customer updated",
+      customer: await customerResponse(customer, req),
+    });
+  } catch (error) {
+    return handleControllerError(error, res, next);
+  }
+}
+
+async function recordCustomerOpeningBalancePayment(req, res, next) {
+  try {
+    const id = req.params.id;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+
+    const customer = await recordOpeningBalancePayment({
+      Model: Customer,
+      type: "customer",
+      req,
+      id,
+    });
+    publishAlertsChanged(req, "customer-opening-payment");
+    return res.status(200).json({
+      message: "Opening balance payment recorded",
+      customer: await customerResponse(customer, req),
+    });
+  } catch (error) {
+    return handleControllerError(error, res, next);
+  }
+}
+
+async function reverseCustomerOpeningBalancePayment(req, res, next) {
+  try {
+    const id = req.params.id;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+
+    const customer = await recordOpeningBalancePayment({
+      Model: Customer,
+      type: "customer",
+      req,
+      id,
+      paymentId: req.params.paymentId,
+    });
+    publishAlertsChanged(req, "customer-opening-payment-reversed");
+    return res.status(200).json({
+      message: "Opening balance payment reversed",
       customer: await customerResponse(customer, req),
     });
   } catch (error) {
@@ -341,11 +473,33 @@ async function deleteCustomer(req, res, next) {
       return res.status(404).json({ message: "Customer not found" });
     }
 
-    const customer = await Customer.findOneAndDelete(scopedFilter(req, { _id: id }));
+    const hasHistory = await SaleOrder.exists(
+      scopedFilter(req, { "customer.customerId": id })
+    );
+    if (hasHistory) {
+      return res.status(409).json({
+        message: "Customer has sale/payment history and cannot be deleted",
+      });
+    }
+
+    const customer = await Customer.findOne(scopedFilter(req, { _id: id }))
+      .select("openingBalance")
+      .lean();
     if (!customer) {
       return res.status(404).json({ message: "Customer not found" });
     }
+    if (Number(customer.openingBalance) > 0) {
+      return res.status(409).json({
+        message: "Customer has an opening balance and cannot be deleted",
+      });
+    }
 
+    const deleted = await Customer.findOneAndDelete(scopedFilter(req, { _id: id }));
+    if (!deleted) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+
+    publishAlertsChanged(req, "customer-deleted");
     return res.status(200).json({ message: "Customer deleted" });
   } catch (error) {
     return next(error);
@@ -359,5 +513,7 @@ module.exports = {
   getCustomerByCode,
   createCustomer,
   updateCustomer,
+  recordCustomerOpeningBalancePayment,
+  reverseCustomerOpeningBalancePayment,
   deleteCustomer,
 };

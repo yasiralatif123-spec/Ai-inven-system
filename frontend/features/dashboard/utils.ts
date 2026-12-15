@@ -1,7 +1,7 @@
 import type { Product } from "../../app/products/types";
 import type { StockMovementDto } from "../../app/inventory/data";
 import { formatRs, toStockRows } from "../../app/inventory/utils";
-import { formatStockWithPieces, parseMoneyInput } from "../../app/lib/units";
+import { formatStockWithPieces, parseCanonicalPrice } from "../../app/lib/units";
 import type { SalesOrder } from "../sales-orders/types";
 import type { Supplier } from "../suppliers/types";
 import type {
@@ -9,6 +9,10 @@ import type {
   DashboardKpis,
   LowStockRow,
   RecentOrder,
+  SaleSummaryBucket,
+  SaleSummaryKpis,
+  SaleSummaryResponse,
+  SaleSummaryTrendPoint,
   SalesBucket,
   SalesPeriod,
   SalesPeriodSummary,
@@ -67,6 +71,7 @@ function localDateKey(value: Date): string {
 
 function parseOrders(orders: SalesOrder[]) {
   return orders
+    .filter((order) => order.status !== "Cancelled")
     .map((order) => ({ at: new Date(order.createdAt), amount: safeAmount(order.amount) }))
     .filter((point) => !Number.isNaN(point.at.getTime()));
 }
@@ -226,10 +231,31 @@ export function getDashboardKpis(
     salesChangePct: percentChange(todaySales, yesterdaySales),
     stockValue: products.reduce((total, product) => {
       const stockPieces = safeAmount(product.openingStock);
-      return total + stockPieces * (parseMoneyInput(product.purchasePrice) ?? 0);
+      return total + stockPieces * (parseCanonicalPrice(product.purchasePrice) ?? 0);
     }, 0),
     lowStockCount: lowStock.length,
     urgentCount: lowStock.filter((row) => row.status === "critical").length,
+  };
+}
+
+export function getOrderTotals(
+  orders: SalesOrder[],
+  now: Date
+): { today: number; all: number; outstanding: number; outstandingCount: number } {
+  const today = now.toDateString();
+  const activeOrders = orders.filter((order) => order.status !== "Cancelled");
+  const outstandingOrders = activeOrders.filter(
+    (order) => safeAmount(order.financials.outstanding) > 0
+  );
+
+  return {
+    today: orders.filter((order) => new Date(order.createdAt).toDateString() === today).length,
+    all: orders.length,
+    outstanding: outstandingOrders.reduce(
+      (sum, order) => sum + safeAmount(order.financials.outstanding),
+      0
+    ),
+    outstandingCount: outstandingOrders.length,
   };
 }
 
@@ -246,9 +272,11 @@ export function getRecentOrders(orders: SalesOrder[], limit = 5): RecentOrder[] 
       paymentStatus: order.paymentStatus,
       paymentLabel: order.paymentLabel,
       terms:
-        safeAmount(order.financials.outstanding) > 0
-          ? `${formatRs(safeAmount(order.financials.outstanding))} bal.`
-          : order.paymentMethod || order.paymentLabel,
+        order.status === "Cancelled"
+          ? "Cancelled"
+          : safeAmount(order.financials.outstanding) > 0
+            ? `${formatRs(safeAmount(order.financials.outstanding))} bal.`
+            : order.paymentMethod || order.paymentLabel,
     }));
 }
 
@@ -365,5 +393,117 @@ export function chartGeometry(values: number[]) {
     currentPath: toPath(points),
     niceMax,
     gridValues: [1, 0.75, 0.5, 0.25, 0].map((ratio) => niceMax * ratio),
+  };
+}
+
+/** Formats summary money with exactly two decimals in PKR style. */
+export function formatRsTwo(value: number): string {
+  const amount = Number(value || 0);
+  return `Rs. ${amount.toLocaleString("en-PK", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+/** Money that may be null (unknown cost) renders as N/A instead of zero. */
+export function formatNullableMoney(value: number | null | undefined, fallback = "N/A"): string {
+  if (value === null || value === undefined) return fallback;
+  return formatRsTwo(value);
+}
+
+export function formatPercent(value: number): string {
+  return `${Number(value || 0).toFixed(1)}%`;
+}
+
+export const SALE_SUMMARY_MAX_RANGE_DAYS = 366;
+
+export type CustomRangeValidation = {
+  valid: boolean;
+  error?: string;
+};
+
+function isRealCalendarDate(ymd: string): boolean {
+  const year = Number(ymd.slice(0, 4));
+  const month = Number(ymd.slice(5, 7));
+  const day = Number(ymd.slice(8, 10));
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
+/**
+ * Validates a custom sales-summary date range before any API request is sent.
+ * Mirrors the backend contract: both YYYY-MM-DD dates required, end on/after
+ * start, and at most SALE_SUMMARY_MAX_RANGE_DAYS calendar days inclusive.
+ */
+export function validateCustomRange(startDate: string, endDate: string): CustomRangeValidation {
+  if (!startDate || !endDate) {
+    return { valid: false, error: "Start and end dates are required." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+    return { valid: false, error: "Dates must be valid calendar dates in YYYY-MM-DD format." };
+  }
+  if (!isRealCalendarDate(startDate) || !isRealCalendarDate(endDate)) {
+    return { valid: false, error: "Dates must be valid calendar dates in YYYY-MM-DD format." };
+  }
+  const start = parseSummaryYmd(startDate);
+  const end = parseSummaryYmd(endDate);
+  if (!start || !end) {
+    return { valid: false, error: "Dates must be valid calendar dates in YYYY-MM-DD format." };
+  }
+  const diffDays = Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
+  if (diffDays < 0) {
+    return { valid: false, error: "End date cannot be earlier than start date." };
+  }
+  if (diffDays + 1 > SALE_SUMMARY_MAX_RANGE_DAYS) {
+    return { valid: false, error: `Range cannot exceed ${SALE_SUMMARY_MAX_RANGE_DAYS} calendar days.` };
+  }
+  return { valid: true };
+}
+
+function parseSummaryYmd(dateKey: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  const parsed = new Date(`${dateKey}T00:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function toSummaryTrendBuckets(
+  trend: SaleSummaryTrendPoint[],
+  currentDate: string
+): SaleSummaryBucket[] {
+  return trend.map((point) => {
+    const parsed = parseSummaryYmd(point.date);
+    return {
+      key: point.date,
+      label: parsed
+        ? parsed.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })
+        : point.date,
+      shortLabel: parsed
+        ? parsed.toLocaleDateString("en-GB", { weekday: "short" })
+        : point.date,
+      totalSales: point.totalSales,
+      netSales: point.netSales,
+      totalOrders: point.totalOrders,
+      totalCost: point.totalCost ?? null,
+      totalProfit: point.totalProfit ?? null,
+      isCurrent: point.date === currentDate,
+    };
+  });
+}
+
+export function toSaleSummaryKpis(summary: SaleSummaryResponse): SaleSummaryKpis {
+  return {
+    totalSales: summary.totalSales,
+    netSales: summary.netSales,
+    totalCost: summary.totalCost,
+    totalProfit: summary.totalProfit,
+    totalOrders: summary.totalOrders,
+    cancelledOrders: summary.cancelledOrders,
+    outstanding: summary.outstanding,
+    profitEligibleOrders: summary.profitEligibleOrders,
+    profitCoveragePct: summary.profitCoveragePct,
   };
 }

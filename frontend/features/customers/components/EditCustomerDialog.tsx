@@ -4,18 +4,26 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import {
   CITY_OPTIONS,
   CUSTOMER_TYPE_OPTIONS,
+  PAYMENT_TERMS_OPTIONS,
   ROUTE_OPTIONS,
   STATUS_OPTIONS,
 } from "../constants";
-import { updateCustomer } from "../services/customer.service";
+import { OpeningBalancePaymentSection } from "../../profiles/OpeningBalancePaymentSection";
+import type { OpeningBalancePaymentInput } from "../../profiles/types";
+import {
+  recordCustomerOpeningBalancePayment,
+  updateCustomer,
+} from "../services/customer.service";
 import type {
   City,
   Customer,
   CustomerRoute,
   CustomerStatus,
   CustomerType,
+  PaymentTerms,
   UpdateCustomerInput,
 } from "../types";
+import { getCustomPaymentDays, isCustomPaymentTerms } from "../types";
 import { isValidCustomerPhone } from "../utils";
 
 type EditCustomerDialogProps = {
@@ -30,7 +38,18 @@ const SELECT_CLASS = `${INPUT_CLASS} cursor-pointer appearance-none pr-9`;
 const TEXTAREA_CLASS =
   "w-full resize-none rounded-lg border border-outline-variant/80 bg-surface-container-lowest px-3 py-2 font-body-default text-body-default text-on-surface placeholder:text-on-surface-variant/70 transition duration-200 hover:border-border focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary";
 
-function toInput(customer: Customer): UpdateCustomerInput {
+type EditCustomerFormValues = Omit<UpdateCustomerInput, "paymentTerms"> & {
+  paymentTerms: PaymentTerms | "";
+};
+
+function toInput(customer: Customer): EditCustomerFormValues {
+  const rawPaymentTerms = String(customer.paymentTerms || "");
+  const paymentTerms =
+    isCustomPaymentTerms(rawPaymentTerms) ||
+    PAYMENT_TERMS_OPTIONS.some((option) => option.value === rawPaymentTerms)
+      ? (rawPaymentTerms as PaymentTerms)
+      : "";
+
   return {
     name: customer.name,
     businessName: customer.business,
@@ -43,6 +62,8 @@ function toInput(customer: Customer): UpdateCustomerInput {
     status: customer.status,
     route: customer.route,
     ntn: customer.ntn,
+    creditLimit: customer.creditLimit,
+    paymentTerms,
     notes: customer.notes,
   };
 }
@@ -70,11 +91,16 @@ function SelectShell({ children }: { children: ReactNode }) {
 }
 
 export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerDialogProps) {
-  const [form, setForm] = useState<UpdateCustomerInput>(() => toInput(customer));
+  const [form, setForm] = useState<EditCustomerFormValues>(() => toInput(customer));
+  const [customPaymentDays, setCustomPaymentDays] = useState(() => {
+    const days = getCustomPaymentDays(String(customer.paymentTerms || ""));
+    return days ? String(days) : "";
+  });
+  const [paymentTarget, setPaymentTarget] = useState(customer);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function update<K extends keyof UpdateCustomerInput>(key: K, value: UpdateCustomerInput[K]) {
+  function update<K extends keyof EditCustomerFormValues>(key: K, value: EditCustomerFormValues[K]) {
     setForm((current) => ({ ...current, [key]: value }));
     setError(null);
   }
@@ -108,6 +134,22 @@ export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerD
       return;
     }
 
+    const isCustomTerms =
+      isCustomPaymentTerms(form.paymentTerms) || form.paymentTerms === ("custom" as PaymentTerms);
+    const customDaysValue = Number(customPaymentDays);
+    let paymentTerms: PaymentTerms | "" = form.paymentTerms;
+    if (isCustomTerms) {
+      if (!Number.isInteger(customDaysValue) || customDaysValue < 1 || customDaysValue > 365) {
+        setError("Enter a valid custom payment term between 1 and 365 days");
+        return;
+      }
+      paymentTerms = `custom_${customDaysValue}` as PaymentTerms;
+    }
+    if (!paymentTerms) {
+      setError("Payment terms is required");
+      return;
+    }
+
     setSaving(true);
     try {
       const updated = await updateCustomer(customer.id, {
@@ -116,6 +158,7 @@ export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerD
         businessName: form.businessName.trim(),
         address: form.address.trim(),
         ntn: form.ntn.trim(),
+        paymentTerms,
         notes: form.notes.trim(),
       });
       onSaved(updated);
@@ -127,6 +170,12 @@ export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerD
       );
       setSaving(false);
     }
+  }
+
+  async function handleOpeningBalancePayment(input: OpeningBalancePaymentInput) {
+    const updated = await recordCustomerOpeningBalancePayment(customer.id, input);
+    setPaymentTarget(updated);
+    onSaved(updated);
   }
 
   return (
@@ -145,7 +194,7 @@ export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerD
               Edit Customer
             </h2>
             <div className="mt-0.5 font-mono-data-sm text-mono-data-sm text-on-surface-variant">
-              #{customer.code} · credit settings and ledger totals are preserved
+              #{customer.code} · ledger totals are preserved, credit limit is editable
             </div>
           </div>
           <button
@@ -268,12 +317,69 @@ export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerD
                 </select>
               </SelectShell>
             </Field>
-            <Field label="FBR NTN / STRN Number">
+            <Field label="NTN / STRN Number">
               <input
                 className={`${INPUT_CLASS} font-mono-data uppercase`}
                 value={form.ntn}
                 onChange={(event) => update("ntn", event.target.value)}
               />
+            </Field>
+            <Field label="Payment Terms">
+              <div className="flex flex-col gap-2">
+                <SelectShell>
+                  <select
+                    className={SELECT_CLASS}
+                    value={
+                      isCustomPaymentTerms(form.paymentTerms) || form.paymentTerms === ("custom" as PaymentTerms)
+                        ? "custom"
+                        : form.paymentTerms
+                    }
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value === "custom") {
+                        update("paymentTerms", "custom" as PaymentTerms);
+                        return;
+                      }
+                      setCustomPaymentDays("");
+                      update("paymentTerms", value as PaymentTerms | "");
+                    }}
+                    required
+                  >
+                    {!form.paymentTerms ? (
+                      <option value="" disabled hidden>
+                        Select payment terms
+                      </option>
+                    ) : null}
+                    {PAYMENT_TERMS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </SelectShell>
+                {isCustomPaymentTerms(form.paymentTerms) || form.paymentTerms === ("custom" as PaymentTerms) ? (
+                  <input
+                    className={`${INPUT_CLASS} font-mono-data`}
+                    type="number"
+                    min={1}
+                    max={365}
+                    step={1}
+                    value={customPaymentDays}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setCustomPaymentDays(value);
+                      const days = Number(value);
+                      if (Number.isInteger(days) && days >= 1 && days <= 365) {
+                        update("paymentTerms", `custom_${days}` as PaymentTerms);
+                      } else {
+                        update("paymentTerms", "custom" as PaymentTerms);
+                      }
+                    }}
+                    placeholder="Enter custom days (1-365)"
+                    required
+                  />
+                ) : null}
+              </div>
             </Field>
             <div className="sm:col-span-2">
               <Field label="Internal Remarks">
@@ -286,6 +392,43 @@ export function EditCustomerDialog({ customer, onClose, onSaved }: EditCustomerD
               </Field>
             </div>
           </section>
+
+          <section className="flex flex-col gap-3 border-t border-outline-variant/80 pt-4">
+            <h3 className="font-label-caps text-label-caps uppercase tracking-wider text-secondary">
+              Credit Limit
+            </h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Credit Limit (PKR)">
+                <div className="relative flex items-center">
+                  <span className="pointer-events-none absolute left-2.5 select-none font-mono-data-sm text-mono-data-sm font-medium text-on-surface-variant">
+                    Rs.
+                  </span>
+                  <input
+                    className={`${INPUT_CLASS} pl-10 pr-2.5 text-right font-mono-data`}
+                    value={form.creditLimit || ""}
+                    onChange={(event) =>
+                      update("creditLimit", Math.max(0, Number(event.target.value) || 0))
+                    }
+                    placeholder="0.00"
+                    min="0"
+                    step="0.01"
+                    type="number"
+                  />
+                </div>
+              </Field>
+              <p className="self-end font-body-dense text-body-dense text-on-surface-variant">
+                Enter 0 for No Limit Set. Credit limits never block sales.
+              </p>
+            </div>
+          </section>
+
+          <OpeningBalancePaymentSection
+            openingBalance={paymentTarget.openingBalance}
+            openingBalancePaid={paymentTarget.openingBalancePaid}
+            remainingOpeningBalance={paymentTarget.remainingOpeningBalance}
+            payments={paymentTarget.openingBalancePayments}
+            onSubmit={handleOpeningBalancePayment}
+          />
 
           {error ? (
             <div className="flex items-center gap-2 rounded-lg border border-error/20 bg-error-container/50 px-3 py-2 font-body-dense text-body-dense text-error">

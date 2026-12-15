@@ -4,6 +4,8 @@ const Supplier = require("../models/Supplier");
 const SaleOrder = require("../models/SaleOrder");
 const Purchase = require("../models/Purchase");
 const { roundMoney } = require("./units");
+const { sumOpeningBalancePayments } = require("./payment-accounting");
+const { evaluateCustomerCreditLimit } = require("./credit-limit-alerts");
 
 // Kept in sync with supplier.controller.js so payable notes stay consistent.
 const PAYMENT_TERMS_LABELS = {
@@ -17,6 +19,17 @@ const PAYMENT_TERMS_LABELS = {
 function nonNegativeMoney(value) {
   const rounded = roundMoney(value);
   return Number.isFinite(rounded) && rounded > 0 ? rounded : 0;
+}
+
+function openingBalanceFields(party) {
+  const paid = sumOpeningBalancePayments(party?.openingBalancePayments);
+  const remaining = nonNegativeMoney(
+    nonNegativeMoney(party?.openingBalance) - nonNegativeMoney(paid)
+  );
+  return {
+    openingBalancePaid: paid,
+    remainingOpeningBalance: remaining,
+  };
 }
 
 function toObjectId(value) {
@@ -98,12 +111,19 @@ async function aggregateCustomerFinancials({
 }
 
 function deriveCustomerFinancialSummary(customer, summary) {
+  const opening = openingBalanceFields(customer);
+  const outstanding = nonNegativeMoney(
+    opening.remainingOpeningBalance + nonNegativeMoney(summary?.orderOutstanding)
+  );
+  const creditLimit = nonNegativeMoney(customer?.creditLimit);
+
   return {
+    ...opening,
     orders: Math.max(0, Number(summary?.orders) || 0),
     totalPurchases: nonNegativeMoney(summary?.totalPurchases),
-    outstanding: nonNegativeMoney(
-      nonNegativeMoney(customer?.openingBalance) + nonNegativeMoney(summary?.orderOutstanding)
-    ),
+    outstanding,
+    creditLimit,
+    ...evaluateCustomerCreditLimit({ creditLimit, outstanding }),
   };
 }
 
@@ -165,6 +185,115 @@ async function recalculateCustomerFinancials({
 }
 
 /**
+ * Aggregate active purchases by supplier for read-only consumers. Supplier
+ * alerts must never trust stale stored denormalized totals.
+ */
+async function aggregateSupplierFinancials({
+  supplierIds = [],
+  businessId = null,
+  session = null,
+} = {}) {
+  const uniqueIds = [
+    ...new Set(supplierIds.map(toObjectId).filter(Boolean).map(String)),
+  ];
+  if (uniqueIds.length === 0) return new Map();
+
+  const aggregate = Purchase.aggregate([
+    {
+      $match: {
+        "supplier.id": { $in: uniqueIds },
+        status: { $ne: "Cancelled" },
+        ...tenantScope(businessId),
+      },
+    },
+    {
+      $project: {
+        supplierId: "$supplier.id",
+        total: { $ifNull: ["$financials.total", 0] },
+        remaining: {
+          $max: [
+            {
+              $subtract: [
+                { $ifNull: ["$financials.total", 0] },
+                { $ifNull: ["$paidAmount", 0] },
+              ],
+            },
+            0,
+          ],
+        },
+        purchaseDate: 1,
+      },
+    },
+    {
+      $group: {
+        _id: "$supplierId",
+        purchaseOrders: { $sum: 1 },
+        totalPurchases: { $sum: "$total" },
+        remaining: { $sum: "$remaining" },
+        lastPurchaseAt: { $max: "$purchaseDate" },
+      },
+    },
+  ]);
+  if (session) aggregate.session(session);
+
+  const rows = await aggregate;
+  return new Map(rows.map((row) => [String(row._id), row]));
+}
+
+function deriveSupplierFinancialSummary(supplier, summary) {
+  const opening = openingBalanceFields(supplier);
+  const purchasePayable = nonNegativeMoney(summary?.remaining);
+  const totalPurchases = nonNegativeMoney(summary?.totalPurchases);
+  const outstanding = nonNegativeMoney(
+    opening.remainingOpeningBalance + purchasePayable
+  );
+  const payableNote =
+    outstanding > 0
+      ? PAYMENT_TERMS_LABELS[supplier?.paymentTerms] || PAYMENT_TERMS_LABELS["net-30"]
+      : "Cleared / Nil";
+
+  return {
+    ...opening,
+    purchaseOrders: Math.max(0, Number(summary?.purchaseOrders) || 0),
+    totalPurchases,
+    purchasePayable,
+    outstanding,
+    // Read-only alias for alert cards. The derivation above is unchanged.
+    totalPayable: outstanding,
+    payableNote,
+    payableTone: outstanding > 0 ? "danger" : "success",
+    lastPurchaseAt: summary?.lastPurchaseAt ?? null,
+  };
+}
+
+/**
+ * Supplier equivalent of withAuthoritativeCustomerFinancials. It derives from
+ * the purchase ledger plus opening-balance payment records and writes nothing.
+ */
+async function withAuthoritativeSupplierFinancials(
+  suppliers,
+  { businessId = null } = {}
+) {
+  const rows = (Array.isArray(suppliers) ? suppliers : []).map((supplier) =>
+    supplier && typeof supplier.toObject === "function"
+      ? supplier.toObject()
+      : supplier
+  );
+  const summaries = await aggregateSupplierFinancials({
+    supplierIds: rows.map((supplier) => supplier?._id),
+    businessId,
+  });
+
+  return rows.map((supplier) => ({
+    ...supplier,
+    ...deriveSupplierFinancialSummary(
+      supplier,
+      summaries.get(String(supplier?._id))
+    ),
+  }));
+}
+
+/**
  * Recompute a supplier's stored financial summary from the authoritative
  * purchase ledger. Cancelled purchases are excluded, received quantities do
  * not affect money, and each purchase's remaining balance is clamped at zero
@@ -187,77 +316,48 @@ async function recalculateSupplierFinancials({
     const supplier = await supplierQuery.lean();
     if (!supplier) return null; // Never touch a supplier outside this tenant.
 
-    const purchaseFilter = {
-      "supplier.id": String(id),
-      status: { $ne: "Cancelled" },
-      ...scope,
-    };
-    const aggregate = Purchase.aggregate([
-      { $match: purchaseFilter },
-      {
-        $project: {
-          total: { $ifNull: ["$financials.total", 0] },
-          remaining: {
-            $max: [
-              {
-                $subtract: [
-                  { $ifNull: ["$financials.total", 0] },
-                  { $ifNull: ["$paidAmount", 0] },
-                ],
-              },
-              0,
-            ],
-          },
-          purchaseDate: 1,
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          purchaseOrders: { $sum: 1 },
-          totalPurchases: { $sum: "$total" },
-          remaining: { $sum: "$remaining" },
-          lastPurchaseAt: { $max: "$purchaseDate" },
-        },
-      },
-    ]);
-    if (session) aggregate.session(session);
-    const [summary] = await aggregate;
-
-    const totalPurchases = nonNegativeMoney(summary?.totalPurchases);
-    const outstanding = nonNegativeMoney(
-      nonNegativeMoney(supplier.openingBalance) + nonNegativeMoney(summary?.remaining)
+    const summaries = await aggregateSupplierFinancials({
+      supplierIds: [id],
+      businessId,
+      session,
+    });
+    const financials = deriveSupplierFinancialSummary(
+      supplier,
+      summaries.get(String(id))
     );
-    const payableNote =
-      outstanding > 0
-        ? PAYMENT_TERMS_LABELS[supplier.paymentTerms] || PAYMENT_TERMS_LABELS["net-30"]
-        : "Cleared / Nil";
-    const payableTone = outstanding > 0 ? "danger" : "success";
-    const lastPurchaseAt = summary?.lastPurchaseAt ?? null;
 
     const options = session ? { session } : {};
     await Supplier.updateOne(
       supplierFilter,
       {
         $set: {
-          totalPurchases,
-          outstanding,
-          payableNote,
-          payableTone,
-          lastPurchaseAt,
+          openingBalancePaid: financials.openingBalancePaid,
+          remainingOpeningBalance: financials.remainingOpeningBalance,
+          totalPurchases: financials.totalPurchases,
+          outstanding: financials.outstanding,
+          payableNote: financials.payableNote,
+          payableTone: financials.payableTone,
+          lastPurchaseAt: financials.lastPurchaseAt,
         },
       },
       options
     );
 
-    return { totalPurchases, outstanding, lastPurchaseAt };
+    return {
+      totalPurchases: financials.totalPurchases,
+      outstanding: financials.outstanding,
+      lastPurchaseAt: financials.lastPurchaseAt,
+    };
   });
 }
 
 module.exports = {
   aggregateCustomerFinancials,
+  aggregateSupplierFinancials,
   deriveCustomerFinancialSummary,
+  deriveSupplierFinancialSummary,
   recalculateCustomerFinancials,
   recalculateSupplierFinancials,
   withAuthoritativeCustomerFinancials,
+  withAuthoritativeSupplierFinancials,
 };

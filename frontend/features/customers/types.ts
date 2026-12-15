@@ -1,17 +1,17 @@
+import type { OpeningBalancePaymentRecord } from "../profiles/types";
+
 export type CustomerStatus = "Active" | "Inactive" | "Blocked";
 
 export type CustomerType = "Wholesale" | "Retailer" | "Distributor" | "Other";
 
 export type City =
-  | "Lahore"
   | "Karachi"
+  | "Tando Allahyar"
+  | "Hyderabad"
   | "Rawalpindi"
-  | "Faisalabad"
-  | "Multan"
-  | "Peshawar"
+  | "Lahore"
   | "Quetta"
-  | "Gujranwala"
-  | "Sialkot";
+  | "Kashmir";
 
 export type CustomerRoute =
   | "lahore-central"
@@ -21,9 +21,23 @@ export type CustomerRoute =
   | "intercity-gt"
   | "unassigned";
 
-export type PaymentTerms = "cod" | "7days" | "15days" | "30days" | "45days";
+export type FixedPaymentTerms = "cod" | "7days" | "15days" | "30days" | "45days";
+export type PaymentTerms = FixedPaymentTerms | `custom_${number}`;
+
+export function isCustomPaymentTerms(value: string): value is `custom_${number}` {
+  return /^custom_\d+$/.test(value);
+}
+
+export function getCustomPaymentDays(value: string): number | null {
+  const match = /^custom_(\d+)$/.exec(value);
+  if (!match) return null;
+  const days = Number(match[1]);
+  return Number.isInteger(days) && days >= 1 && days <= 365 ? days : null;
+}
 
 export type GracePeriod = "none" | "3days" | "5days" | "7days";
+
+export type CreditStatus = "no-limit" | "within" | "near" | "exceeded";
 
 export type Customer = {
   id: string;
@@ -42,8 +56,16 @@ export type Customer = {
   routeLabel: string;
   ntn: string;
   creditLimit: number;
-  paymentTerms: PaymentTerms;
+  availableCredit: number;
+  creditExposurePercent: number;
+  creditStatus: CreditStatus;
+  nearCreditLimit: boolean;
+  creditLimitExceeded: boolean;
+  paymentTerms: PaymentTerms | "";
   openingBalance: number;
+  openingBalancePaid: number;
+  remainingOpeningBalance: number;
+  openingBalancePayments: OpeningBalancePaymentRecord[];
   gracePeriod: GracePeriod;
   notes: string;
   orders: number;
@@ -103,8 +125,10 @@ export type CreateCustomerInput = {
 
 export type UpdateCustomerInput = Omit<
   CreateCustomerInput,
-  "creditLimit" | "paymentTerms" | "openingBalance" | "gracePeriod"
->;
+  "openingBalance" | "gracePeriod"
+> & {
+  paymentTerms?: PaymentTerms;
+};
 
 export type CustomerDto = {
   _id: string;
@@ -123,8 +147,16 @@ export type CustomerDto = {
   routeLabel: string;
   ntn: string;
   creditLimit: number;
-  paymentTerms: PaymentTerms;
+  availableCredit: number;
+  creditExposurePercent: number;
+  creditStatus: CreditStatus;
+  nearCreditLimit: boolean;
+  creditLimitExceeded: boolean;
+  paymentTerms: PaymentTerms | "";
   openingBalance: number;
+  openingBalancePaid: number;
+  remainingOpeningBalance: number;
+  openingBalancePayments: OpeningBalancePaymentRecord[];
   gracePeriod: GracePeriod;
   notes: string;
   orders: number;

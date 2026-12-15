@@ -1,5 +1,6 @@
 const express = require("express");
 const { enforceTenantAuth } = require("../middlewares/enforcement.middleware");
+const { enforceTenantAuthOrN8n } = require("../middlewares/n8n-auth.middleware");
 const {
   getMovements,
   deleteStockMovement,
@@ -7,9 +8,7 @@ const {
 
 const router = express.Router();
 
-router.use(enforceTenantAuth);
-
-router.get("/movements", getMovements);
-router.delete("/movements/:id", deleteStockMovement);
+router.get("/movements", enforceTenantAuthOrN8n, getMovements);
+router.delete("/movements/:id", enforceTenantAuth, deleteStockMovement);
 
 module.exports = router;

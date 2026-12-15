@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    proxyTimeout: 130_000,
   },
   cacheComponents: true,
   partialPrefetching: true,

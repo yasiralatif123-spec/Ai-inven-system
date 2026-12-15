@@ -4,7 +4,6 @@ import type {
   RegionFilter,
   SortOption,
   StatusFilter,
-  TaxStatus,
 } from "./types";
 
 export const STATUS_FILTER_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
@@ -32,17 +31,13 @@ export const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
 
 export const HUB_OPTIONS: Array<{ value: HubKey; label: string }> = [
   { value: "", label: "Select Primary Supply Hub" },
-  { value: "karachi", label: "Karachi (SITE / Korangi Hub)" },
-  { value: "lahore", label: "Lahore (Shah Alam / Badami Bagh)" },
-  { value: "faisalabad", label: "Faisalabad Central" },
-  { value: "multan", label: "Multan Industrial" },
-  { value: "rawalpindi", label: "Rawalpindi Grain Market" },
-];
-
-export const TAX_STATUS_OPTIONS: Array<{ value: TaxStatus; label: string }> = [
-  { value: "standard", label: "Standard Active Filer (Full WHT)" },
-  { value: "exempt", label: "Exempt / Reduced Rate 153(1)(a)" },
-  { value: "non-filer", label: "Non-Filer (Subject to 200% WHT)" },
+  { value: "karachi", label: "Karachi" },
+  { value: "tandoallahyar", label: "Tando Allahyar" },
+  { value: "hyderabad", label: "Hyderabad" },
+  { value: "rawalpindi", label: "Rawalpindi" },
+  { value: "lahore", label: "Lahore" },
+  { value: "quetta", label: "Quetta" },
+  { value: "kashmir", label: "Kashmir" },
 ];
 
 export const PAYMENT_TERM_OPTIONS: Array<{ value: PaymentTerms; label: string }> = [

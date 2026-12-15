@@ -2,15 +2,28 @@
 
 import { useDashboard } from "../hooks/useDashboard";
 import { CriticalLowStock } from "./CriticalLowStock";
-import { DashboardKpis } from "./DashboardKpis";
+import { SalesSummarySection } from "./SalesSummarySection";
 import { DashboardQuickActions } from "./DashboardQuickActions";
-import { DataSourceStrip } from "./DataSourceStrip";
 import { OperationalActivity } from "./OperationalActivity";
 import { RecentOrders } from "./RecentOrders";
-import { SalesOverview } from "./SalesOverview";
+import { DataSourceStrip } from "./DataSourceStrip";
 
 export function DashboardView() {
-  const { snapshot, loading, error, reload } = useDashboard();
+  const {
+    snapshot,
+    loading,
+    error,
+    reload,
+    summary,
+    summaryLoading,
+    summaryError,
+    summaryRange,
+    summaryCustomStartDate,
+    summaryCustomEndDate,
+    handleRangeChange,
+    handleCustomDatesChange,
+    handleApplyCustomDates,
+  } = useDashboard();
 
   if (loading) {
     return (
@@ -47,8 +60,19 @@ export function DashboardView() {
   return (
     <div className="flex w-full flex-col gap-6 text-on-surface">
       <DashboardQuickActions sources={snapshot.sources} />
-      <DashboardKpis kpis={snapshot.kpis} />
-      <SalesOverview charts={snapshot.charts} summaries={snapshot.chartSummaries} />
+      <SalesSummarySection
+        summary={summary}
+        loading={summaryLoading}
+        error={summaryError}
+        reload={reload}
+        range={summaryRange}
+        timezone={summary?.timezone ?? null}
+        customStartDate={summaryCustomStartDate}
+        customEndDate={summaryCustomEndDate}
+        onRangeChange={handleRangeChange}
+        onCustomDatesChange={handleCustomDatesChange}
+        onApplyCustomDates={handleApplyCustomDates}
+      />
 
       <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <RecentOrders orders={snapshot.recentOrders} totals={snapshot.orderTotals} />

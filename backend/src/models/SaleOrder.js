@@ -22,6 +22,16 @@ const saleOrderItemSchema = new mongoose.Schema(
     },
     basePrice: { type: Number, default: 0, min: 0 },
     unitPrice: { type: Number, required: true, min: 0 },
+    // Historical purchase cost per base Piece, snapshotted at sale time.
+    // null means unknown/missing cost; never treat null as zero cost.
+    costBasis: { type: Number, default: null },
+    costTotal: { type: Number, default: null },
+    costSource: {
+      type: String,
+      enum: ["product_purchase_price", "manual_backfill", "unknown"],
+      default: "unknown",
+    },
+    costCapturedAt: { type: Date, default: null },
     available: { type: Number, default: 0, min: 0 },
     stockDeducted: { type: Boolean, default: false },
     lineTotal: { type: Number, required: true, min: 0 },
@@ -56,9 +66,16 @@ const saleOrderFinancialsSchema = new mongoose.Schema(
   {
     subtotal: { type: Number, default: 0, min: 0 },
     discount: { type: Number, default: 0, min: 0 },
-    tax: { type: Number, default: 0, min: 0 },
     freight: { type: Number, default: 0, min: 0 },
     total: { type: Number, required: true, min: 0 },
+    // Derived from item cost snapshots. null when any item cost is unknown.
+    cost: { type: Number, default: null },
+    profit: { type: Number, default: null },
+    profitStatus: {
+      type: String,
+      enum: ["complete", "incomplete"],
+      default: "incomplete",
+    },
     paid: { type: Number, default: 0, min: 0 },
     outstanding: { type: Number, default: 0, min: 0 },
     dueDate: { type: String, default: "" },

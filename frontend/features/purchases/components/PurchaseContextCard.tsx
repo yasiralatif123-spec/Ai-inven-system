@@ -13,6 +13,7 @@ type PurchaseContextCardProps = {
   suppliers: Supplier[];
   suppliersLoading: boolean;
   supplierError: string | null;
+  supplierLocked?: boolean;
   purchaseDate: string;
   onPurchaseDateChange: (value: string) => void;
   expectedDelivery: string;
@@ -29,6 +30,7 @@ export function PurchaseContextCard({
   suppliers,
   suppliersLoading,
   supplierError,
+  supplierLocked = false,
   purchaseDate,
   onPurchaseDateChange,
   expectedDelivery,
@@ -56,6 +58,7 @@ export function PurchaseContextCard({
             suppliers={suppliers}
             loading={suppliersLoading}
             error={supplierError}
+            disabled={supplierLocked}
           />
         </div>
 
