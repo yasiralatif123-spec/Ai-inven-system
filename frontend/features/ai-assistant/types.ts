@@ -130,6 +130,9 @@ export type PurchaseFormInitialItem = {
   unit?: "Piece" | "Box" | "Carton";
   unitPrice?: string | number;
   discount?: string | number;
+  availableStock?: number;
+  receivedQuantity?: number;
+  lowStock?: boolean;
 };
 
 export type PurchaseFormInitialValues = {
@@ -143,6 +146,13 @@ export type PurchaseFormInitialValues = {
   notes?: string;
   paymentAmount?: string | number;
   paymentMethod?: string;
+  /** Edit-mode support: existing purchase code displayed in header. */
+  purchaseCode?: string;
+  /** Edit-mode support: lock item/supplier fields after goods received. */
+  stockLocked?: boolean;
+  /** URL/prefill support. */
+  prefillProductId?: string;
+  prefillQuantity?: string | number;
   items?: PurchaseFormInitialItem[];
 };
 
@@ -150,6 +160,8 @@ export type AiAssistantPurchaseFormUi = {
   type: "purchase_form";
   formId: string;
   initialValues?: PurchaseFormInitialValues;
+  /** Optional edit mode metadata (frontend-only; does not enable submission). */
+  mode?: "create" | "edit";
 };
 
 export type AiAssistantUi =

@@ -25,6 +25,9 @@ export type PurchaseLineDraft = {
   discount: string;
   priceBasis: PurchasePriceBasis;
   catalogUnitPrice: string;
+  availableStock?: number;
+  receivedQuantity?: number;
+  lowStock?: boolean;
 };
 
 export type PurchaseFormDraft = {
@@ -38,6 +41,9 @@ export type PurchaseFormDraft = {
   paymentAmount: string;
   paymentMethod: string;
   items: PurchaseLineDraft[];
+  /** Display-only metadata for edit/prefill contexts. */
+  purchaseCode?: string;
+  stockLocked?: boolean;
 };
 
 export type PurchaseFormErrors = Partial<
@@ -99,6 +105,8 @@ export function catalogUnitPriceForProduct(product: Product, unit: PurchaseFormU
 export function createEmptyPurchaseLineDraft(product: Product): PurchaseLineDraft {
   const unit = normalizePurchaseUnit(product.uom);
   const catalogUnitPrice = catalogUnitPriceForProduct(product, unit);
+  const availableStock = Math.max(Number(product.openingStock) || 0, 0);
+  const reorderThreshold = Number(product.reorderThreshold) || 0;
   return {
     key:
       typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -113,6 +121,9 @@ export function createEmptyPurchaseLineDraft(product: Product): PurchaseLineDraf
     discount: "0",
     priceBasis: "catalog",
     catalogUnitPrice: formatMoneyInput(catalogUnitPrice),
+    availableStock,
+    receivedQuantity: 0,
+    lowStock: reorderThreshold > 0 ? availableStock <= reorderThreshold : false,
   };
 }
 
@@ -185,6 +196,38 @@ export function getSupplierCatalogProducts(products: Product[], supplier: Suppli
   return products.filter((p) => ids.has(p._id));
 }
 
+export function isStockLockedDraft(draft: PurchaseFormDraft): boolean {
+  if (draft.stockLocked) return true;
+  return draft.items.some((item) => (Number(item.receivedQuantity) || 0) > 0);
+}
+
+export function getPurchaseStatusNote(status: PurchaseFormStatus, mode: "create" | "edit"): string {
+  if (mode === "edit" && status === "Received") {
+    return "Received — this purchase is fully received. Further receiving is not available.";
+  }
+  if (mode === "create" && status === "Received") {
+    return "Received adds stock to inventory and products on save.";
+  }
+  return "Stock changes only when status is Received or goods are received.";
+}
+
+export function countCommittedPendingItems(items: PurchaseLineDraft[]): { committed: number; pending: number } {
+  const committed = items.filter((item) => item.productId).length;
+  return { committed, pending: items.length - committed };
+}
+
+export function findCatalogProductByBarcode(products: Product[], code: string): Product | null {
+  const term = code.trim().toLowerCase();
+  if (!term) return null;
+  return (
+    products.find((candidate) =>
+      [candidate.sku, candidate.barcode]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase() === term)
+    ) || null
+  );
+}
+
 export function searchSupplierProducts(
   catalog: Product[],
   query: string,
@@ -244,6 +287,19 @@ export function resolveInitialItems(
     const priceBasis: PurchasePriceBasis =
       hasExplicitPrice && Math.abs(unitPrice - catalogUnitPrice) > 0.00001 ? "manual" : "catalog";
 
+    const availableStock = typeof raw.availableStock === "number" && Number.isFinite(raw.availableStock)
+      ? Math.max(0, raw.availableStock)
+      : Math.max(Number(product.openingStock) || 0, 0);
+    const reorderThreshold = Number(product.reorderThreshold) || 0;
+    const lowStock = typeof raw.lowStock === "boolean"
+      ? raw.lowStock
+      : reorderThreshold > 0
+        ? availableStock <= reorderThreshold
+        : false;
+    const receivedQuantity = typeof raw.receivedQuantity === "number" && Number.isFinite(raw.receivedQuantity)
+      ? Math.max(0, Math.trunc(raw.receivedQuantity))
+      : 0;
+
     items.push({
       key:
         typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -258,6 +314,9 @@ export function resolveInitialItems(
       discount: toMoneyString(raw.discount, "0"),
       priceBasis,
       catalogUnitPrice: formatMoneyInput(catalogUnitPrice),
+      availableStock,
+      receivedQuantity,
+      lowStock,
     });
   }
 
@@ -273,6 +332,9 @@ export function createDraftFromInitialValues(
   const draft = createDefaultPurchaseDraft(today);
   const warnings: string[] = [];
   if (!initial) return { draft, warnings };
+
+  if (initial.purchaseCode) draft.purchaseCode = String(initial.purchaseCode);
+  if (initial.stockLocked) draft.stockLocked = Boolean(initial.stockLocked);
 
   const supplierResolution = resolveSupplier(suppliers, initial);
   if (supplierResolution.warning) warnings.push(supplierResolution.warning);

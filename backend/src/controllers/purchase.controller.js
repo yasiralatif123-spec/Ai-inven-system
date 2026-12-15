@@ -16,6 +16,12 @@ const {
   resolveIdempotencyKey,
   roundMoney: roundPaymentMoney,
 } = require("../utils/payment-accounting");
+const {
+  executeIdempotentCreate,
+  IdempotencyConflictError,
+  IdempotencyValidationError,
+  requireIdempotencyKeyIfNeeded,
+} = require("../utils/api-idempotency");
 const { tenantFilter } = require("../utils/tenant");
 const { receivedBaseQuantityOf } = require("../utils/purchase-receiving");
 const { isAllowedPurchaseTransition } = require("../utils/lifecycle");
@@ -44,6 +50,10 @@ function scopedFilter(req, extra = {}) {
 
 function tenantBusinessId(req) {
   return isTenantEnforced(req) ? req.auth.businessId : null;
+}
+
+function purchaseActorName(req) {
+  return req?.auth?.source === "n8n-service" ? "n8n-service" : resolveActorName(req);
 }
 
 function supplierIdOf(purchase) {
@@ -97,6 +107,13 @@ class NotFoundError extends Error {
 
 function cleanString(value) {
   return value === undefined || value === null ? "" : String(value).trim();
+}
+
+function resolveReceiptMetadata(body = {}) {
+  return {
+    receiptReference: cleanString(body.receiptReference) || STATUS_RECEIPT_REFERENCE,
+    receiptNotes: cleanString(body.receiptNotes) || STATUS_RECEIPT_NOTES,
+  };
 }
 
 function toNumber(value, fallback = 0) {
@@ -262,9 +279,8 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
   }
 
   const receivedAt = new Date();
-  const receiptReference = cleanString(body.receiptReference) || STATUS_RECEIPT_REFERENCE;
-  const receiptNotes = cleanString(body.receiptNotes) || STATUS_RECEIPT_NOTES;
-  const performedBy = resolveActorName(req);
+  const { receiptReference, receiptNotes } = resolveReceiptMetadata(body);
+  const performedBy = purchaseActorName(req);
   const existingItems = Array.isArray(existingPurchase?.items) ? existingPurchase.items : [];
   const matchedExistingIndexes = new Set();
   const items = [];
@@ -510,7 +526,7 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
           reference: cleanString(body.paymentReference) || cleanString(body.invoiceNumber),
           idempotencyKey: createIdempotencyKey("purchase_initial"),
           paidAt: now,
-          createdBy: resolveActorName(req),
+          createdBy: purchaseActorName(req),
         }),
       ]
     : [];
@@ -596,13 +612,23 @@ async function buildPurchaseChanges(body, existingPurchase = null, req = null) {
       payments: initialPayments,
       status: derivedStatus,
       notes: cleanString(body.notes),
-      createdBy: resolveActorName(req),
+      createdBy: purchaseActorName(req),
     },
     stockUpdates,
+    receiptMetadata: { receiptReference, receiptNotes },
   };
 }
 
 function handleControllerError(error, res, next) {
+  if (error instanceof IdempotencyValidationError) {
+    return res.status(400).json({ message: error.message });
+  }
+  if (error instanceof IdempotencyConflictError) {
+    return res.status(error.statusCode || 409).json({
+      message: error.message,
+      ...(error.code ? { code: error.code } : {}),
+    });
+  }
   if (error instanceof ValidationError) {
     return res.status(400).json({ message: error.message });
   }
@@ -822,81 +848,135 @@ async function getPurchases(req, res, next) {
   }
 }
 
+function purchaseIdempotencyPayload(changes, receiptMetadata) {
+  const toIso = (value) => (value ? new Date(value).toISOString() : "");
+  const initialPayment = Array.isArray(changes.payments) ? changes.payments[0] : null;
+  return {
+    supplierId: changes.supplier.id,
+    purchaseDate: toIso(changes.purchaseDate),
+    expectedDelivery: toIso(changes.expectedDelivery),
+    invoiceNumber: changes.invoiceNumber,
+    status: changes.status,
+    items: changes.items.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      sku: item.sku,
+      quantity: item.quantity,
+      baseQuantity: item.baseQuantity,
+      unit: item.unit,
+      priceBasis: item.priceBasis,
+      basePrice: item.basePrice,
+      unitPrice: item.unitPrice,
+      discount: item.discount,
+      lineTotal: item.lineTotal,
+      receivedQuantity: item.receivedQuantity,
+    })),
+    financials: changes.financials,
+    paidAmount: changes.paidAmount,
+    paymentMethod: initialPayment?.method || "",
+    paymentReference: initialPayment?.reference || "",
+    notes: changes.notes,
+    receiptReference: receiptMetadata?.receiptReference || "",
+    receiptNotes: receiptMetadata?.receiptNotes || "",
+  };
+}
+
 async function createPurchase(req, res, next) {
   try {
-    const { changes, stockUpdates } = await buildPurchaseChanges(req.body || {}, null, req);
+    requireIdempotencyKeyIfNeeded(req);
+    const { changes, stockUpdates, receiptMetadata } = await buildPurchaseChanges(
+      req.body || {},
+      null,
+      req
+    );
+    const requestPayload = purchaseIdempotencyPayload(changes, receiptMetadata);
     const businessId = tenantBusinessId(req);
     const createdByUserId = isTenantEnforced(req) ? req.auth.id : null;
-    const purchase = await runWithSession(async (session, useTransaction) => {
-      const compensations = [];
-      const supplierIds = [];
-      let created;
-      try {
-        for (let attempt = 0; attempt < 5; attempt += 1) {
+
+    return await executeIdempotentCreate({
+      req,
+      res,
+      scope: "purchase-create",
+      requestPayload,
+      Model: Purchase,
+      buildSuccessResponse: async (purchase) => ({
+        message: "Purchase created",
+        purchase,
+      }),
+      createResource: async (resourceId) => {
+        const purchase = await runWithSession(async (session, useTransaction) => {
+          const compensations = [];
+          const supplierIds = [];
+          let created;
           try {
-            const [document] = await Purchase.create(
-              [
-                {
-                  purchaseNumber: await generatePurchaseNumber(req, session),
-                  ...changes,
-                  ...(businessId ? { businessId, createdByUserId } : {}),
-                },
-              ],
-              { session }
-            );
-            created = document;
-            break;
+            for (let attempt = 0; attempt < 5; attempt += 1) {
+              try {
+                const [document] = await Purchase.create(
+                  [
+                    {
+                      ...(resourceId ? { _id: resourceId } : {}),
+                      purchaseNumber: await generatePurchaseNumber(req, session),
+                      ...changes,
+                      ...(businessId ? { businessId, createdByUserId } : {}),
+                    },
+                  ],
+                  { session }
+                );
+                created = document;
+                break;
+              } catch (error) {
+                if (error?.code === 11000 && attempt < 4) continue;
+                throw error;
+              }
+            }
+
+            for (const update of stockUpdates) {
+              await applyStockReceipt({
+                compensations,
+                productId: update.productId,
+                delta: update.delta,
+                itemName: update.itemName,
+                unit: update.unit,
+                originalQuantity: update.originalQuantity,
+                originalUnit: update.originalUnit || update.unit,
+                reference: `${created.purchaseNumber} - ${STATUS_RECEIPT_REFERENCE}`,
+                notes: STATUS_RECEIPT_NOTES,
+                performedBy: changes.createdBy,
+                partyName: changes.supplier.name,
+                productSnapshot: update.product,
+                session,
+                businessId,
+                createdByUserId,
+              });
+            }
+
+            const supplierId = supplierIdOf(created);
+            if (supplierId) {
+              supplierIds.push(supplierId);
+              await recalculateSupplierFinancials({
+                supplierId,
+                businessId,
+                session,
+              });
+            }
+
+            return created;
           } catch (error) {
-            if (error?.code === 11000 && attempt < 4) continue;
+            if (!useTransaction) {
+              await runCompensations(compensations);
+              if (created) {
+                await Purchase.deleteOne({ _id: created._id }, { session }).catch(() => {});
+              }
+              await refreshSupplierFinancials(supplierIds, req, session).catch(() => {});
+            }
             throw error;
           }
-        }
+        });
 
-        for (const update of stockUpdates) {
-          await applyStockReceipt({
-            compensations,
-            productId: update.productId,
-            delta: update.delta,
-            itemName: update.itemName,
-            unit: update.unit,
-            originalQuantity: update.originalQuantity,
-            originalUnit: update.originalUnit || update.unit,
-            reference: `${created.purchaseNumber} - ${STATUS_RECEIPT_REFERENCE}`,
-            notes: STATUS_RECEIPT_NOTES,
-            performedBy: changes.createdBy,
-            partyName: changes.supplier.name,
-            productSnapshot: update.product,
-            session,
-            businessId,
-            createdByUserId,
-          });
-        }
-
-        const supplierId = supplierIdOf(created);
-        if (supplierId) {
-          supplierIds.push(supplierId);
-          await recalculateSupplierFinancials({
-            supplierId,
-            businessId,
-            session,
-          });
-        }
-
-        return created;
-      } catch (error) {
-        if (!useTransaction) {
-          await runCompensations(compensations);
-          if (created) {
-            await Purchase.deleteOne({ _id: created._id }, { session }).catch(() => {});
-          }
-          await refreshSupplierFinancials(supplierIds, req, session).catch(() => {});
-        }
-        throw error;
-      }
+        publishAlertsChanged(req, "purchase-created");
+        return purchase;
+      },
     });
-
-    publishAlertsChanged(req, "purchase-created");
-    return res.status(201).json({ message: "Purchase created", purchase });
   } catch (error) {
     return handleControllerError(error, res, next);
   }

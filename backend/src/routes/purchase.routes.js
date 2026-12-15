@@ -20,11 +20,20 @@ const {
 const router = express.Router();
 const sensitive = requireRoleWhenEnforced("owner", "admin");
 
+function isVerifiedN8nRequest(req) {
+  return req?.serviceAuth?.provider === "n8n" && req?.auth?.source === "n8n-service";
+}
+
+function requirePurchaseCreateRole(req, res, next) {
+  if (isVerifiedN8nRequest(req)) return next();
+  return sensitive(req, res, next);
+}
+
 router.get("/next-code", enforceTenantAuth, getNextPurchaseCode);
 router.get("/", enforceTenantAuthOrN8n, getPurchases);
 router.get("/number/:purchaseNumber", enforceTenantAuth, getPurchaseByNumber);
 router.get("/:id", enforceTenantAuth, getPurchaseById);
-router.post("/", enforceTenantAuth, sensitive, createPurchase);
+router.post("/", enforceTenantAuthOrN8n, requirePurchaseCreateRole, createPurchase);
 router.put("/:id", enforceTenantAuth, sensitive, updatePurchase);
 router.patch("/:id/status", enforceTenantAuth, sensitive, updatePurchaseStatus);
 router.post("/:id/receive", enforceTenantAuth, sensitive, receivePurchase);

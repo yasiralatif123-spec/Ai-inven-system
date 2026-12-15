@@ -497,7 +497,12 @@ describe("mutation invalidation wiring", () => {
         // Idempotent creates publish once inside createResource and the shared
         // helper sends the response from buildSuccessResponse. Verify the
         // resource is returned and the success message still exists.
-        expect(["product-created", "customer-created", "supplier-created"]).toContain(reason);
+        expect([
+          "product-created",
+          "customer-created",
+          "supplier-created",
+          "purchase-created",
+        ]).toContain(reason);
         expect(nextLine).toContain("return ");
         expect(lines.join("\n")).toContain(`message: "${message}"`);
       }

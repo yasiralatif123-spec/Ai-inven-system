@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
 import type { Product } from "@/app/products/types";
 import { UNIT_OPTIONS } from "@/features/purchases/constants";
-import { normalizeUnit, parseMoneyInput } from "@/app/lib/units";
+import { normalizeUnit, parseMoneyInput, formatStockWithPieces, toBasePieces } from "@/app/lib/units";
 import type { PurchaseFormErrors, PurchaseLineDraft } from "../utils/purchase-form";
 import { applyManualLinePrice, recalculateLineForUnit, resetLineToCatalogPrice } from "../utils/purchase-form";
 
@@ -10,6 +10,7 @@ type Props = {
   items: PurchaseLineDraft[];
   productsById: Map<string, Product>;
   disabled?: boolean;
+  stockLocked?: boolean;
   errors?: PurchaseFormErrors["lineErrors"];
   onChange: (items: PurchaseLineDraft[]) => void;
 };
@@ -19,7 +20,9 @@ function toMoney(value: string): number {
   return typeof n === "number" && Number.isFinite(n) ? n : 0;
 }
 
-export function PurchaseLineItems({ items, productsById, disabled, errors, onChange }: Props) {
+export function PurchaseLineItems({ items, productsById, disabled, stockLocked = false, errors, onChange }: Props) {
+  const locked = disabled || stockLocked;
+
   function updateLine(lineKey: string, updater: (line: PurchaseLineDraft) => PurchaseLineDraft) {
     onChange(items.map((line) => (line.key === lineKey ? updater(line) : line)));
   }
@@ -50,6 +53,9 @@ export function PurchaseLineItems({ items, productsById, disabled, errors, onCha
             const subtotal = (Number.isFinite(qty) ? qty : 0) * unitPrice;
             const lineTotal = Math.max(0, subtotal - Math.min(Math.max(0, discount), subtotal));
             const isManual = line.priceBasis === "manual";
+            const availableStock = line.availableStock ?? (product ? Math.max(Number(product.openingStock) || 0, 0) : undefined);
+            const lowStock = line.lowStock ?? false;
+            const receivedQty = Math.max(0, Number(line.receivedQuantity) || 0);
 
             return (
               <div key={line.key} className="rounded-md border border-outline-variant bg-surface-container-lowest p-2.5">
@@ -59,6 +65,14 @@ export function PurchaseLineItems({ items, productsById, disabled, errors, onCha
                       {index + 1}. {line.name}
                     </p>
                     <p className="truncate text-[10px] text-secondary">SKU: {line.sku || "—"}</p>
+                    {availableStock !== undefined && line.productId ? (
+                      <p className={`mt-0.5 text-[10px] ${lowStock ? "font-medium text-error" : "text-on-surface-variant"}`}>
+                        Available {formatStockWithPieces(availableStock)}
+                        {lowStock ? " · Low stock" : ""}
+                        {" · "}Ordered {Math.max(Number(line.quantity) || 0, 0)} {line.unit}
+                        {" · "}Received {receivedQty} {line.unit}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span
@@ -71,11 +85,11 @@ export function PurchaseLineItems({ items, productsById, disabled, errors, onCha
                     </span>
                     <button
                       type="button"
-                      disabled={disabled}
+                      disabled={locked}
                       onClick={() => removeLine(line.key)}
                       className="rounded p-1 text-secondary hover:bg-surface-container hover:text-error disabled:opacity-50"
                       aria-label={`Remove ${line.name}`}
-                      title="Remove"
+                      title={stockLocked ? "Products are locked after goods have been received." : "Remove"}
                     >
                       <span className="material-symbols-outlined text-[16px]">close</span>
                     </button>
@@ -91,32 +105,39 @@ export function PurchaseLineItems({ items, productsById, disabled, errors, onCha
                       step={1}
                       inputMode="numeric"
                       value={line.quantity}
-                      disabled={disabled}
+                      disabled={locked}
                       onChange={(e) => updateLine(line.key, (cur) => ({ ...cur, quantity: e.target.value }))}
-                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none"
+                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none disabled:opacity-70"
                     />
+                    <span className="mt-1 block text-[10px] text-on-surface-variant">
+                      {toBasePieces(Math.max(Number(line.quantity) || 0, 0), line.unit)} pcs
+                    </span>
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-[10px] text-secondary">Unit</span>
                     <select
                       value={line.unit}
-                      disabled={disabled}
+                      disabled={locked}
                       onChange={(e) => {
-                        const nextUnit = (normalizeUnit(e.target.value) || "Carton") as PurchaseLineDraft["unit"];
+                        const nextUnit = normalizeUnit(e.target.value) as PurchaseLineDraft["unit"];
                         updateLine(line.key, (cur) => {
                           if (!product) return { ...cur, unit: nextUnit };
                           return recalculateLineForUnit(cur, product, nextUnit);
                         });
                       }}
-                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none"
+                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none disabled:opacity-70"
                     >
-                      {UNIT_OPTIONS.map((unit) => (
-                        <option key={unit} value={unit}>
-                          {unit}
-                        </option>
+                      {UNIT_OPTIONS.map((u) => (
+                        <option key={u} value={u}>{u}</option>
                       ))}
                     </select>
+                    <span className="mt-1 block text-[10px] text-on-surface-variant">
+                      1 {line.unit} = {toBasePieces(1, line.unit)} pcs
+                    </span>
                   </label>
+                </div>
+
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   <label className="block">
                     <span className="mb-1 block text-[10px] text-secondary">Unit price (Rs.)</span>
                     <input
@@ -125,9 +146,9 @@ export function PurchaseLineItems({ items, productsById, disabled, errors, onCha
                       step="0.01"
                       inputMode="decimal"
                       value={line.unitPrice}
-                      disabled={disabled}
+                      disabled={locked}
                       onChange={(e) => updateLine(line.key, (cur) => applyManualLinePrice(cur, e.target.value))}
-                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none"
+                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none disabled:opacity-70"
                     />
                   </label>
                   <label className="block">
@@ -138,33 +159,35 @@ export function PurchaseLineItems({ items, productsById, disabled, errors, onCha
                       step="0.01"
                       inputMode="decimal"
                       value={line.discount}
-                      disabled={disabled}
+                      disabled={locked}
                       onChange={(e) => updateLine(line.key, (cur) => ({ ...cur, discount: e.target.value }))}
-                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none"
+                      className="h-8 w-full rounded border border-input-border bg-input px-2 text-[12px] text-on-surface focus:border-primary focus:outline-none disabled:opacity-70"
                     />
                   </label>
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-2 text-[10px]">
-                  <div className="text-secondary">
-                    Line total: <span className="font-medium text-on-surface">Rs. {lineTotal.toLocaleString()}</span>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="text-[10px] text-secondary">
+                    Line total: <span className="font-medium text-on-surface">Rs. {lineTotal.toLocaleString("en-PK")}</span>
                   </div>
-                  {isManual ? (
+                  {isManual && product ? (
                     <button
                       type="button"
-                      disabled={disabled}
+                      disabled={locked}
                       onClick={() => updateLine(line.key, (cur) => resetLineToCatalogPrice(cur))}
-                      className="text-primary hover:underline disabled:opacity-50"
+                      className="text-[10px] font-medium text-primary hover:underline disabled:opacity-50"
                     >
                       Reset to catalog price
                     </button>
                   ) : (
-                    <span className="text-secondary">Catalog: Rs. {Number(line.catalogUnitPrice).toLocaleString()}</span>
+                    <span className="text-[10px] text-secondary">
+                      Catalog: Rs. {Number(line.catalogUnitPrice || 0).toLocaleString("en-PK")}
+                    </span>
                   )}
                 </div>
 
                 {lineError ? (
-                  <div className="mt-2 space-y-1 text-[10px] text-error">
+                  <div className="mt-2 space-y-0.5 text-[10px] text-error">
                     {lineError.product ? <p>{lineError.product}</p> : null}
                     {lineError.quantity ? <p>{lineError.quantity}</p> : null}
                     {lineError.unitPrice ? <p>{lineError.unitPrice}</p> : null}
@@ -176,6 +199,12 @@ export function PurchaseLineItems({ items, productsById, disabled, errors, onCha
           })}
         </div>
       )}
+
+      {stockLocked ? (
+        <p className="text-[10px] text-on-surface-variant">
+          Products, quantities, prices, and discounts are locked after goods have been received.
+        </p>
+      ) : null}
     </div>
   );
 }

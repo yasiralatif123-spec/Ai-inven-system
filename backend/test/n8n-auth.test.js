@@ -332,7 +332,12 @@ describe("n8n service auth for Phase 1 GET endpoints", () => {
       seed: async (businessId) => seedPurchase(businessId, { supplier: { name: "N8N Purchase Supplier" } }),
       expectedField: "supplier.name",
       expectedValue: "N8N Purchase Supplier",
-      write: { method: "post", path: "/api/purchases", body: { supplier: "X", items: [] } },
+      write: {
+        method: "post",
+        path: "/api/purchases",
+        body: { supplier: "X", items: [] },
+        expectStatus: 400,
+      },
     },
     {
       name: "inventory movements",
