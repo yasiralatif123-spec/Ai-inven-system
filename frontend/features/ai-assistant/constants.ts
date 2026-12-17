@@ -1,4 +1,4 @@
-export const PURCHASE_FORM_SUBMISSION_ENABLED = false;
+export const PURCHASE_FORM_SUBMISSION_ENABLED = true;
 export const PURCHASE_FORM_MOCK_ENABLED = false;
 
 export const PURCHASE_FORM_MAX_ITEMS = 20;

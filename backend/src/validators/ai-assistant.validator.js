@@ -95,10 +95,47 @@ const customerFormSubmissionSchema = z
   })
   .strict();
 
+const purchaseFormSubmissionItemSchema = z
+  .object({
+    productId: z.string().trim().min(1).max(100),
+    name: z.string().trim().min(1).max(200),
+    sku: z.string().trim().max(120),
+    quantity: z.number().int().positive(),
+    unit: z.enum(["Piece", "Box", "Carton"]),
+    unitPrice: z.number().nonnegative(),
+    discount: z.number().nonnegative(),
+    priceBasis: z.enum(["catalog", "manual"]),
+  })
+  .strict();
+
+const purchaseFormSubmissionValuesSchema = z
+  .object({
+    supplierId: z.string().trim().min(1).max(100),
+    purchaseDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
+    expectedDelivery: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
+    invoiceNumber: z.string().trim().max(100),
+    status: z.enum(["Draft", "Ordered", "Received"]),
+    freight: z.number().nonnegative(),
+    notes: z.string().trim().max(2000),
+    paymentAmount: z.number().nonnegative(),
+    paymentMethod: z.enum(["Cash", "Bank Transfer", "Cheque", "Online Transfer"]),
+    items: z.array(purchaseFormSubmissionItemSchema).min(1).max(20),
+  })
+  .strict();
+
+const purchaseFormSubmissionSchema = z
+  .object({
+    formId: z.string().trim().min(1).max(100),
+    type: z.literal("purchase_form"),
+    values: purchaseFormSubmissionValuesSchema,
+  })
+  .strict();
+
 const formSubmissionSchema = z.discriminatedUnion("type", [
   productFormSubmissionSchema,
   supplierFormSubmissionSchema,
   customerFormSubmissionSchema,
+  purchaseFormSubmissionSchema,
 ]);
 
 const aiAssistantChatSchema = z

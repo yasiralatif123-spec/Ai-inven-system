@@ -100,9 +100,11 @@ function sanitizePurchaseUi(ui: Record<string, unknown>): AiAssistantPurchaseFor
   const initialValues = raw
     ? (raw as AiAssistantPurchaseFormUi["initialValues"])
     : undefined;
+  const mode = ui.mode === "create" || ui.mode === "edit" ? ui.mode : undefined;
   return {
     type: "purchase_form",
     formId: ui.formId,
+    ...(mode ? { mode } : {}),
     ...(initialValues ? { initialValues } : {}),
   };
 }

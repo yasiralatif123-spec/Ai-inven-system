@@ -177,11 +177,76 @@ function sanitizeCustomerSubmission(submission) {
   };
 }
 
+function sanitizePurchaseSubmissionItem(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;
+  const productId = sanitizeString(item.productId, 100);
+  const name = sanitizeString(item.name, 200);
+  const sku = typeof item.sku === "string" ? item.sku.trim().slice(0, 120) : undefined;
+  const quantity = typeof item.quantity === "number" && Number.isFinite(item.quantity) && item.quantity > 0
+    ? Math.trunc(item.quantity)
+    : undefined;
+  const unit = item.unit === "Piece" || item.unit === "Box" || item.unit === "Carton" ? item.unit : undefined;
+  const unitPrice = sanitizeNonNegativeNumber(item.unitPrice);
+  const discount = sanitizeNonNegativeNumber(item.discount);
+  const priceBasis = item.priceBasis === "catalog" || item.priceBasis === "manual" ? item.priceBasis : undefined;
+
+  if (!productId || !name || sku === undefined || !quantity || !unit || unitPrice === undefined || discount === undefined || !priceBasis) {
+    return undefined;
+  }
+
+  return { productId, name, sku, quantity, unit, unitPrice, discount, priceBasis };
+}
+
+function sanitizePurchaseSubmission(submission) {
+  if (typeof submission.formId !== "string" || !submission.formId.trim()) return undefined;
+  const values = submission.values;
+  if (!values || typeof values !== "object" || Array.isArray(values)) return undefined;
+
+  const supplierId = sanitizeString(values.supplierId, 100);
+  const purchaseDate = sanitizeString(values.purchaseDate, 10);
+  const expectedDelivery = sanitizeString(values.expectedDelivery, 10);
+  const invoiceNumber = typeof values.invoiceNumber === "string" ? values.invoiceNumber.trim().slice(0, 100) : "";
+  const status = values.status === "Draft" || values.status === "Ordered" || values.status === "Received"
+    ? values.status
+    : undefined;
+  const freight = sanitizeNonNegativeNumber(values.freight);
+  const notes = typeof values.notes === "string" ? values.notes.trim().slice(0, 2000) : "";
+  const paymentAmount = sanitizeNonNegativeNumber(values.paymentAmount);
+  const paymentMethod = ["Cash", "Bank Transfer", "Cheque", "Online Transfer"].includes(values.paymentMethod)
+    ? values.paymentMethod
+    : undefined;
+  const items = Array.isArray(values.items)
+    ? values.items.map(sanitizePurchaseSubmissionItem).filter(Boolean).slice(0, 20)
+    : [];
+
+  if (!supplierId || !purchaseDate || !expectedDelivery || !status || freight === undefined || paymentAmount === undefined || !paymentMethod || items.length === 0) {
+    return undefined;
+  }
+
+  return {
+    formId: submission.formId.slice(0, 100),
+    type: "purchase_form",
+    values: {
+      supplierId,
+      purchaseDate,
+      expectedDelivery,
+      invoiceNumber,
+      status,
+      freight,
+      notes,
+      paymentAmount,
+      paymentMethod,
+      items,
+    },
+  };
+}
+
 function sanitizeSubmission(submission) {
   if (!submission || typeof submission !== "object" || Array.isArray(submission)) return undefined;
   if (submission.type === "product_form") return sanitizeProductSubmission(submission);
   if (submission.type === "supplier_form") return sanitizeSupplierSubmission(submission);
   if (submission.type === "customer_form") return sanitizeCustomerSubmission(submission);
+  if (submission.type === "purchase_form") return sanitizePurchaseSubmission(submission);
   return undefined;
 }
 
@@ -362,11 +427,71 @@ function sanitizeCustomerUi(ui) {
   return result;
 }
 
+function sanitizePurchaseUi(ui) {
+  if (typeof ui.formId !== "string") return undefined;
+  const formId = ui.formId.trim().slice(0, 100);
+  if (!formId) return undefined;
+
+  const initialValues = {};
+  if (ui.initialValues && typeof ui.initialValues === "object" && !Array.isArray(ui.initialValues)) {
+    const allowed = new Set([
+      "supplierId", "supplierName", "purchaseDate", "expectedDelivery", "invoiceNumber",
+      "status", "freight", "notes", "paymentAmount", "paymentMethod",
+      "purchaseCode", "stockLocked", "prefillProductId", "prefillQuantity", "items",
+    ]);
+    for (const [key, val] of Object.entries(ui.initialValues)) {
+      if (!allowed.has(key)) continue;
+      if (key === "items") {
+        if (!Array.isArray(val)) continue;
+        const items = [];
+        for (const raw of val.slice(0, 20)) {
+          if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+          const item = {};
+          if (typeof raw.productId === "string") item.productId = raw.productId.trim().slice(0, 100);
+          if (typeof raw.name === "string") item.name = raw.name.trim().slice(0, 200);
+          if (typeof raw.sku === "string") item.sku = raw.sku.trim().slice(0, 120);
+          if (typeof raw.quantity === "number" && Number.isFinite(raw.quantity)) item.quantity = raw.quantity;
+          else if (typeof raw.quantity === "string") item.quantity = raw.quantity.trim().slice(0, 50);
+          if (raw.unit === "Piece" || raw.unit === "Box" || raw.unit === "Carton") item.unit = raw.unit;
+          if (typeof raw.unitPrice === "number" && Number.isFinite(raw.unitPrice)) item.unitPrice = raw.unitPrice;
+          else if (typeof raw.unitPrice === "string") item.unitPrice = raw.unitPrice.trim().slice(0, 50);
+          if (typeof raw.discount === "number" && Number.isFinite(raw.discount)) item.discount = raw.discount;
+          else if (typeof raw.discount === "string") item.discount = raw.discount.trim().slice(0, 50);
+          if (typeof raw.availableStock === "number" && Number.isFinite(raw.availableStock)) item.availableStock = raw.availableStock;
+          if (typeof raw.receivedQuantity === "number" && Number.isFinite(raw.receivedQuantity)) item.receivedQuantity = raw.receivedQuantity;
+          if (typeof raw.lowStock === "boolean") item.lowStock = raw.lowStock;
+          if (Object.keys(item).length > 0) items.push(item);
+        }
+        if (items.length > 0) initialValues.items = items;
+        continue;
+      }
+      if (key === "stockLocked") {
+        if (typeof val === "boolean") initialValues.stockLocked = val;
+        continue;
+      }
+      if (typeof val === "number" && Number.isFinite(val)) {
+        if (key === "freight" || key === "paymentAmount" || key === "prefillQuantity") initialValues[key] = val;
+        continue;
+      }
+      if (typeof val === "string") {
+        const max = key === "notes" ? 2000 : key === "address" ? 300 : 200;
+        initialValues[key] = val.slice(0, max);
+      }
+    }
+  }
+
+  const result = { type: "purchase_form", formId };
+  if (ui.mode === "create" || ui.mode === "edit") result.mode = ui.mode;
+  if (Object.keys(initialValues).length > 0) result.initialValues = initialValues;
+  return result;
+}
+
 function sanitizeUi(ui) {
   if (!ui || typeof ui !== "object" || Array.isArray(ui)) return undefined;
   if (ui.type === "product_form") return sanitizeProductUi(ui);
   if (ui.type === "supplier_form") return sanitizeSupplierUi(ui);
   if (ui.type === "customer_form") return sanitizeCustomerUi(ui);
+  if (ui.type === "purchase_form") return sanitizePurchaseUi(ui);
   return undefined;
 }
 

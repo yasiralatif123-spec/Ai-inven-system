@@ -361,4 +361,148 @@ describe("AI assistant webhook integration", () => {
     process.env.AI_ASSISTANT_TIMEOUT_MS = "60000.9";
     expect(getTimeoutMs()).toBe(60000);
   });
+
+  test("accepts purchase_form submission and forwards sanitized payload to webhook", async () => {
+    const app = buildApp();
+    const submission = {
+      formId: "purchase-form-1",
+      type: "purchase_form",
+      values: {
+        supplierId: "supplier-1",
+        purchaseDate: "2026-12-16",
+        expectedDelivery: "2026-12-19",
+        invoiceNumber: "INV-100",
+        status: "Draft",
+        freight: 25,
+        notes: "Deliver to main warehouse",
+        paymentAmount: 100,
+        paymentMethod: "Cash",
+        items: [
+          {
+            productId: "prod-1",
+            name: "USB Cable",
+            sku: "USB-1",
+            quantity: 2,
+            unit: "Piece",
+            unitPrice: 50,
+            discount: 0,
+            priceBasis: "catalog",
+          },
+        ],
+      },
+    };
+
+    const res = await request(app)
+      .post("/api/ai-assistant/chat")
+      .send({
+        message: "The owner has approved this purchase.",
+        history: [],
+        submission,
+      });
+
+    expect(res.status).toBe(200);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    const [, options] = global.fetch.mock.calls[0];
+    const payload = JSON.parse(options.body);
+    expect(payload.submission).toEqual(submission);
+  });
+
+  test("buildPayload preserves sanitized purchase_form submission", () => {
+    const payload = buildPayload({
+      message: "approved",
+      history: [],
+      auth: { id: "u1", businessId: "b1" },
+      submission: {
+        formId: "purchase-form-2",
+        type: "purchase_form",
+        values: {
+          supplierId: "supplier-2",
+          purchaseDate: "2026-12-16",
+          expectedDelivery: "2026-12-20",
+          invoiceNumber: "",
+          status: "Ordered",
+          freight: 0,
+          notes: "",
+          paymentAmount: 0,
+          paymentMethod: "Bank Transfer",
+          items: [
+            {
+              productId: "prod-2",
+              name: "Monitor",
+              sku: "MON-1",
+              quantity: 1,
+              unit: "Box",
+              unitPrice: 1200,
+              discount: 50,
+              priceBasis: "manual",
+            },
+          ],
+        },
+        extra: "drop-me",
+      },
+    });
+
+    expect(payload.submission).toEqual({
+      formId: "purchase-form-2",
+      type: "purchase_form",
+      values: {
+        supplierId: "supplier-2",
+        purchaseDate: "2026-12-16",
+        expectedDelivery: "2026-12-20",
+        invoiceNumber: "",
+        status: "Ordered",
+        freight: 0,
+        notes: "",
+        paymentAmount: 0,
+        paymentMethod: "Bank Transfer",
+        items: [
+          {
+            productId: "prod-2",
+            name: "Monitor",
+            sku: "MON-1",
+            quantity: 1,
+            unit: "Box",
+            unitPrice: 1200,
+            discount: 50,
+            priceBasis: "manual",
+          },
+        ],
+      },
+    });
+  });
+
+  test("normalizes purchase_form ui response", () => {
+    const result = normalizeAssistantResponse({
+      reply: "Please review the purchase form.",
+      ui: {
+        type: "purchase_form",
+        formId: "purchase-ui-1",
+        mode: "create",
+        initialValues: {
+          supplierId: "sup-1",
+          supplierName: "Acme Supplies",
+          items: [{ productId: "p1", name: "Cable", quantity: 2, unit: "Piece" }],
+          notes: "Check before confirm",
+          junk: "drop-me",
+        },
+        extra: "ignored",
+      },
+    });
+
+    expect(result).toEqual({
+      reply: "Please review the purchase form.",
+      toolsUsed: [],
+      ui: {
+        type: "purchase_form",
+        formId: "purchase-ui-1",
+        mode: "create",
+        initialValues: {
+          supplierId: "sup-1",
+          supplierName: "Acme Supplies",
+          items: [{ productId: "p1", name: "Cable", quantity: 2, unit: "Piece" }],
+          notes: "Check before confirm",
+        },
+      },
+    });
+  });
 });
