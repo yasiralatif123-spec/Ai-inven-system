@@ -34,8 +34,8 @@ type AiAssistantChatContextValue = {
   sessionKey: string;
   sendMessage: (content: string) => Promise<void>;
   submitProductForm: (formId: string, values: ProductFormSubmissionValues) => Promise<void>;
-  submitSupplierForm: (formId: string, values: SupplierFormSubmissionValues, productNames: string[]) => Promise<void>;
-  submitCustomerForm: (formId: string, values: CustomerFormSubmissionValues) => Promise<void>;
+  submitSupplierForm: (formId: string, values: SupplierFormSubmissionValues, productNames: string[]) => Promise<boolean>;
+  submitCustomerForm: (formId: string, values: CustomerFormSubmissionValues) => Promise<boolean>;
   submitPurchaseForm: (formId: string, values: PurchaseFormSubmissionValues, supplierName: string) => Promise<void>;
   clearError: () => void;
 };
@@ -141,8 +141,8 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
       submission: AiAssistantFormSubmission,
       message: string,
       draftValues: unknown
-    ) => {
-      if (!formId || sendingRef.current || submittingFormIdsRef.current.has(formId)) return;
+    ): Promise<boolean> => {
+      if (!formId || sendingRef.current || submittingFormIdsRef.current.has(formId)) return false;
 
       const requestId = ++requestIdRef.current;
       const requestUserId = activeUserIdRef.current;
@@ -160,11 +160,12 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
 
       try {
         const response = await sendAssistantMessage({ message, history, submission });
-        if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return;
+        if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return false;
         const reply = response.reply?.trim() || "I could not generate a response.";
         setMessages((prev) => [...prev, createMessage("assistant", reply, response.ui)]);
+        return true;
       } catch (err) {
-        if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return;
+        if (requestId !== requestIdRef.current || requestUserId !== activeUserIdRef.current) return false;
         const messageText = err instanceof Error ? err.message : "Failed to submit form";
         setError(messageText);
         setFormDrafts((prev) => {
@@ -177,6 +178,7 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
           ...prev,
           createMessage("assistant", `Sorry, I couldn't complete that request. ${messageText}`),
         ]);
+        return false;
       } finally {
         if (requestId === requestIdRef.current && requestUserId === activeUserIdRef.current) {
           sendingRef.current = false;
@@ -197,17 +199,17 @@ export function AiAssistantProvider({ children }: { children: ReactNode }) {
   );
 
   const submitSupplierForm = useCallback(
-    async (formId: string, values: SupplierFormSubmissionValues, productNames: string[]) => {
+    async (formId: string, values: SupplierFormSubmissionValues, productNames: string[]): Promise<boolean> => {
       const submission: AiAssistantFormSubmission = { formId, type: "supplier_form", values };
-      await submitForm(formId, submission, buildSupplierSubmissionMessage(values, productNames), values);
+      return submitForm(formId, submission, buildSupplierSubmissionMessage(formId, values, productNames), values);
     },
     [submitForm]
   );
 
   const submitCustomerForm = useCallback(
-    async (formId: string, values: CustomerFormSubmissionValues) => {
+    async (formId: string, values: CustomerFormSubmissionValues): Promise<boolean> => {
       const submission: AiAssistantFormSubmission = { formId, type: "customer_form", values };
-      await submitForm(formId, submission, buildCustomerSubmissionMessage(values), values);
+      return submitForm(formId, submission, buildCustomerSubmissionMessage(formId, values), values);
     },
     [submitForm]
   );

@@ -226,14 +226,17 @@ export function buildSupplierSubmissionValues(
 }
 
 export function buildSupplierSubmissionMessage(
+  formId: string,
   values: SupplierFormSubmissionValues,
   productNames: string[]
 ): string {
   const paymentLabel = SUPPLIER_PAYMENT_TERMS.find((t) => t.value === values.paymentTerms)?.label ?? values.paymentTerms;
   const hubLabel = values.hub ? (SUPPLIER_HUB_OPTIONS.find((h) => h.value === values.hub)?.label ?? values.hub) : "(none)";
   return [
-    "Please create this supplier using the details below. Show a complete preview and wait for my explicit confirmation before creating it.",
+    "The owner has already confirmed this supplier creation in the StockFlow frontend confirmation popup. Proceed with creating the supplier now using the confirmed structured submission values below. Do not ask for another confirmation.",
     "",
+    `Form Type: supplier_form`,
+    `Form ID (Idempotency Key): ${formId}`,
     `Supplier Name: ${values.name}`,
     `Contact Person: ${values.contactPerson}`,
     `Phone: ${values.phone}`,

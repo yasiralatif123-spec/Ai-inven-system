@@ -88,9 +88,14 @@ describe("supplier-form utils", () => {
     expect(decimal?.openingBalance).toBe(100.5);
   });
 
-  test("buildSupplierSubmissionMessage includes product names but no internal IDs", () => {
+  test("buildSupplierSubmissionMessage includes formId, confirmed wording, and product names but no internal IDs", () => {
     const values = buildSupplierSubmissionValues(validDraft(), products)!;
-    const msg = buildSupplierSubmissionMessage(values, ["Dalda Oil 5L"]);
+    const msg = buildSupplierSubmissionMessage("form-123", values, ["Dalda Oil 5L"]);
+    expect(msg).toContain("Form ID (Idempotency Key): form-123");
+    expect(msg).toContain("Form Type: supplier_form");
+    expect(msg).toContain("owner has already confirmed");
+    expect(msg).toContain("Proceed with creating the supplier now");
+    expect(msg).not.toContain("wait for my explicit confirmation");
     expect(msg).toContain("Products: Dalda Oil 5L");
     expect(msg).not.toContain("65f000000000000000000001");
     expect(msg).not.toContain("productIds");

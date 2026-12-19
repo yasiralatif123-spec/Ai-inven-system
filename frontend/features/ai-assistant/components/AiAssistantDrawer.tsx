@@ -143,8 +143,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                         disabled={sending}
                         submitting={submittingFormId === message.ui.formId}
                         onSubmit={async (formId, values, productNames) => {
-                          if (!values) return;
-                          await submitSupplierForm(formId, values, productNames);
+                          if (!values) return false;
+                          return submitSupplierForm(formId, values, productNames);
                         }}
                       />
                     ) : null}
@@ -154,8 +154,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                         disabled={sending}
                         submitting={submittingFormId === message.ui.formId}
                         onSubmit={async (formId, values) => {
-                          if (!values) return;
-                          await submitCustomerForm(formId, values);
+                          if (!values) return false;
+                          return submitCustomerForm(formId, values);
                         }}
                       />
                     ) : null}

@@ -176,11 +176,13 @@ export function buildCustomerSubmissionValues(
   return values;
 }
 
-export function buildCustomerSubmissionMessage(values: CustomerFormSubmissionValues): string {
+export function buildCustomerSubmissionMessage(formId: string, values: CustomerFormSubmissionValues): string {
   const paymentLabel = CUSTOMER_PAYMENT_TERMS.find((t) => t.value === values.paymentTerms)?.label ?? values.paymentTerms;
   return [
-    "Please create this customer using the details below. Show a complete preview and wait for my explicit confirmation before creating it.",
+    "The owner has already confirmed this customer creation in the StockFlow frontend confirmation popup. Proceed with creating the customer now using the confirmed structured submission values below. Do not ask for another confirmation.",
     "",
+    `Form Type: customer_form`,
+    `Form ID (Idempotency Key): ${formId}`,
     `Full Name: ${values.name}`,
     `Business / Trade Title: ${values.businessName}`,
     `Phone: ${values.phone}`,

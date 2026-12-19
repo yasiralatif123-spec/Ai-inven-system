@@ -76,9 +76,14 @@ describe("customer-form utils", () => {
     expect(decimal?.creditLimit).toBe(250.75);
   });
 
-  test("buildCustomerSubmissionMessage contains no internal IDs and shows selected values", () => {
+  test("buildCustomerSubmissionMessage includes formId, confirmed wording, and shows selected values", () => {
     const values = buildCustomerSubmissionValues({ ...validDraft(), email: "a@b.com", creditLimit: "5000" })!;
-    const msg = buildCustomerSubmissionMessage(values);
+    const msg = buildCustomerSubmissionMessage("form-123", values);
+    expect(msg).toContain("Form ID (Idempotency Key): form-123");
+    expect(msg).toContain("Form Type: customer_form");
+    expect(msg).toContain("owner has already confirmed");
+    expect(msg).toContain("Proceed with creating the customer now");
+    expect(msg).not.toContain("wait for my explicit confirmation");
     expect(msg).toContain("Commercial Hub / City: Karachi");
     expect(msg).toContain("Customer Type: Retailer");
     expect(msg).toContain("Payment Terms: Cash on Delivery");
